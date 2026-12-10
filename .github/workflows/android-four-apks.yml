@@ -101,5 +101,5 @@ jobs:
         with:
           name: PARTFLOW-${{ matrix.role }}-APK
           path: apk-output/
-          retention-days: 14
+          retention-days: 90
           if-no-files-found: error
