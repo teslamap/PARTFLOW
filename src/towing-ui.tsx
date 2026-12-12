@@ -20,6 +20,60 @@ export function TowDriverApprovals(props:any){return <TowingWorkspace {...props}
 function TowingWorkspace({user,demo=false,view,initialMode='sos',onNavigate,dark=false,onToggleTheme}:any){
  const uid=auth.currentUser?.uid,isAdmin=view==='admin'&&['admin','superadmin'].includes(user?.role),isCustomer=view==='customer',isDriver=view==='driver';
  const [mode,setMode]=useState(initialMode),[driver,setDriver]=useState<Row|null>(null),[drivers,setDrivers]=useState<Row[]>([]),[groups,setGroups]=useState<Record<string,Row[]>>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[location,setLocation]=useState<any>(null),[destinationLocation,setDestinationLocation]=useState<any>(null),[clock,setClock]=useState(Date.now()),[driverPoint,setDriverPoint]=useState<any>(null),[mapRequestId,setMapRequestId]=useState(''),[sheetOpen,setSheetOpen]=useState(true),[mapRoutes,setMapRoutes]=useState<MapRoute[]>([]),[routeApproximate,setRouteApproximate]=useState(false);
+ const [followLocation,setFollowLocation]=useState(false);
+ const [routeOrigin,setRouteOrigin]=useState<{lat:number,lng:number}|null>(null);
+ useEffect(()=>{
+  if(!isDriver||demo||!followLocation)return;
+  const geolocation=navigator.geolocation;
+  if(!geolocation){
+   setError('მდებარეობის განსაზღვრა ამ მოწყობილობაზე მიუწვდომელია.');
+   setFollowLocation(false);
+   return;
+  }
+  let watchId:number|undefined;
+  let watchGeneration=0;
+  const waitingMessage='მდებარეობა ჯერ ვერ განისაზღვრა. გადაამოწმე, ჩართულია თუ არა მოწყობილობის მდებარეობა.';
+  let lastRouteUpdate:{lat:number;lng:number;time:number}|undefined;
+  const stop=()=>{
+   watchGeneration++;
+   if(watchId!==undefined)geolocation.clearWatch(watchId);
+   watchId=undefined;
+  };
+  const sync=()=>{
+   if(document.hidden){stop();return;}
+   if(watchId!==undefined)return;
+   const generation=++watchGeneration;
+   watchId=geolocation.watchPosition(({coords})=>{
+    if(generation!==watchGeneration||document.hidden)return;
+    const point={lat:coords.latitude,lng:coords.longitude};
+    if(!validPoint(point))return;
+    setDriverPoint(point);
+    setError(current=>current===waitingMessage?'':current);
+    const time=Date.now();
+    // Keep position updates local; refresh the route only after meaningful movement.
+    const meters=lastRouteUpdate?111320*Math.hypot(
+     point.lat-lastRouteUpdate.lat,
+     (point.lng-lastRouteUpdate.lng)*Math.cos(point.lat*Math.PI/180)
+    ):Infinity;
+    if(!lastRouteUpdate||(time-lastRouteUpdate.time>=60000&&meters>=200)){
+     lastRouteUpdate={...point,time};
+     setRouteOrigin(point);
+    }
+   }, problem=>{
+    if(generation!==watchGeneration||document.hidden)return;
+    if(problem.code===1){
+     stop();
+     setFollowLocation(false);
+     setError('მდებარეობაზე წვდომა დაბლოკილია. დაუშვი მდებარეობა აპის ან ბრაუზერის პარამეტრებში.');
+    }else if(!lastRouteUpdate){
+     setError(waitingMessage);
+    }
+   }, {enableHighAccuracy:false,maximumAge:15000,timeout:20000});
+  };
+  document.addEventListener('visibilitychange',sync);
+  sync();
+  return()=>{document.removeEventListener('visibilitychange',sync);stop();};
+ },[isDriver,demo,followLocation]);
  const sheetGesture=useRef<{startY:number;dragged:boolean}>({startY:0,dragged:false}),noticeTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [menuOpen,setMenuOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false),[statsOpen,setStatsOpen]=useState(false),[statsPeriod,setStatsPeriod]=useState('week'),[customStart,setCustomStart]=useState(()=>dateValue(weekStart(new Date()))),[customEnd,setCustomEnd]=useState(()=>dateValue(new Date()));
  const run=async(task:()=>Promise<any>,message='შენახულია')=>{if(busy||demo)return;if(!uid){setError('გამოძახებისთვის შედი ანგარიშში.');return;}setBusy(true);setError('');setNotice('');if(noticeTimer.current)clearTimeout(noticeTimer.current);try{await task();setNotice(message);noticeTimer.current=setTimeout(()=>setNotice(''),2800)}catch(e:any){setError(e.code==='permission-denied'?'წვდომა არ არის დაშვებული. გადაამოწმე მძღოლის დამტკიცება და შეკვეთის სტატუსი.':e.message||'მოქმედება ვერ შესრულდა')}finally{setBusy(false)}};
@@ -38,15 +92,15 @@ function TowingWorkspace({user,demo=false,view,initialMode='sos',onNavigate,dark
  const [driverTab,setDriverTab]=useState('all'),[driverSearch,setDriverSearch]=useState('');
  const driverVisible=requests.filter(r=>(driverTab==='all'||(driverTab==='sos'&&r.mode==='sos')||(driverTab==='intercity'&&r.mode==='intercity'))&&[r.city,r.destinationCity,r.origin,r.destination,r.vehicle].join(' ').toLocaleLowerCase().includes(driverSearch.toLocaleLowerCase()));
  const selectedRequest=driverVisible.find(r=>r.id===mapRequestId)||null;
- useEffect(()=>{if(!selectedRequest||!validPoint(driverPoint)||!validPoint(selectedRequest.location)||!validPoint(selectedRequest.destinationLocation)){setMapRoutes([]);setRouteApproximate(false);return}const controller=new AbortController();fetch(`https://router.project-osrm.org/route/v1/driving/${driverPoint.lng},${driverPoint.lat};${selectedRequest.location.lng},${selectedRequest.location.lat};${selectedRequest.destinationLocation.lng},${selectedRequest.destinationLocation.lat}?overview=false&geometries=geojson&steps=true`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('მარშრუტი ვერ ჩაიტვირთა');return r.json()}).then(data=>{const legs=data.routes?.[0]?.legs||[];setRouteApproximate(false);setMapRoutes(legs.map((leg:any,index:number)=>({id:`tow-leg-${index}`,label:index===0?'ევაკუატორი → მომხმარებელი':'მომხმარებელი → დანიშნულება',color:index===0?'#2679c8':'#ee8748',points:(leg.steps||[]).flatMap((step:any)=>step.geometry?.coordinates||[]).map(([lng,lat]:number[])=>({lat,lng}))})).filter((route:MapRoute)=>route.points.length>1))}).catch(()=>{if(!controller.signal.aborted){setRouteApproximate(true);setMapRoutes([{id:'tow-leg-0',label:'მიახლოებითი მონაკვეთი',color:'#2679c8',dashed:true,points:[driverPoint,selectedRequest.location]},{id:'tow-leg-1',label:'მიახლოებითი მონაკვეთი',color:'#ee8748',dashed:true,points:[selectedRequest.location,selectedRequest.destinationLocation]}])}});return()=>controller.abort()},[selectedRequest?.id,selectedRequest?.location?.lat,selectedRequest?.location?.lng,selectedRequest?.destinationLocation?.lat,selectedRequest?.destinationLocation?.lng,driverPoint?.lat,driverPoint?.lng]);
+ useEffect(()=>{if(!selectedRequest||!validPoint(routeOrigin)||!validPoint(selectedRequest.location)||!validPoint(selectedRequest.destinationLocation)){setMapRoutes([]);setRouteApproximate(false);return}const controller=new AbortController();fetch(`https://router.project-osrm.org/route/v1/driving/${routeOrigin.lng},${routeOrigin.lat};${selectedRequest.location.lng},${selectedRequest.location.lat};${selectedRequest.destinationLocation.lng},${selectedRequest.destinationLocation.lat}?overview=false&geometries=geojson&steps=true`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('მარშრუტი ვერ ჩაიტვირთა');return r.json()}).then(data=>{const legs=data.routes?.[0]?.legs||[];setRouteApproximate(false);setMapRoutes(legs.map((leg:any,index:number)=>({id:`tow-leg-${index}`,label:index===0?'ევაკუატორი → მომხმარებელი':'მომხმარებელი → დანიშნულება',color:index===0?'#2679c8':'#ee8748',points:(leg.steps||[]).flatMap((step:any)=>step.geometry?.coordinates||[]).map(([lng,lat]:number[])=>({lat,lng}))})).filter((route:MapRoute)=>route.points.length>1))}).catch(()=>{if(!controller.signal.aborted){setRouteApproximate(true);setMapRoutes([{id:'tow-leg-0',label:'მიახლოებითი მონაკვეთი',color:'#2679c8',dashed:true,points:[routeOrigin,selectedRequest.location]},{id:'tow-leg-1',label:'მიახლოებითი მონაკვეთი',color:'#ee8748',dashed:true,points:[selectedRequest.location,selectedRequest.destinationLocation]}])}});return()=>controller.abort()},[selectedRequest?.id,selectedRequest?.location?.lat,selectedRequest?.location?.lng,selectedRequest?.destinationLocation?.lat,selectedRequest?.destinationLocation?.lng,routeOrigin?.lat,routeOrigin?.lng]);
  if(isDriver)return <section className={'tow-driver-map-screen'+(dark?' tow-theme-dark':'')}>
- <SharedMap large pins={[...(validPoint(driverPoint)?[{id:'driver',position:driverPoint,label:'ჩემი ევაკუატორი',kind:'driver'}]:[]),...(selectedRequest&&validPoint(selectedRequest.location)?[{id:'pickup',position:selectedRequest.location,label:'მომხმარებელი · '+selectedRequest.origin,kind:'sos'}]:[]),...(selectedRequest&&validPoint(selectedRequest.destinationLocation)?[{id:'destination',position:selectedRequest.destinationLocation,label:'დანიშნულება · '+selectedRequest.destination,kind:'picked'}]:[])]} routes={mapRoutes} label="ევაკუატორის ნავიგაციის რუკა"/>
+ <SharedMap large driverPosition={driverPoint} pins={[...(selectedRequest&&validPoint(selectedRequest.location)?[{id:'pickup',position:selectedRequest.location,label:'მომხმარებელი · '+selectedRequest.origin,kind:'sos'}]:[]),...(selectedRequest&&validPoint(selectedRequest.destinationLocation)?[{id:'destination',position:selectedRequest.destinationLocation,label:'დანიშნულება · '+selectedRequest.destination,kind:'picked'}]:[])]} routes={mapRoutes} label="ევაკუატორის ნავიგაციის რუკა"/>
  <header className="tow-map-topbar"><button className="tow-map-menu-button" type="button" aria-label="მენიუს გახსნა" onClick={()=>setMenuOpen(true)}><Menu size={20}/></button><button className="tow-weekly-notch" type="button" aria-label={`ამ კვირაში დასრულებული შეკვეთების თანხა ${gel(weekAmount)}`} aria-expanded={statsOpen} onClick={()=>setStatsOpen(v=>!v)}><small>კვირის თანხა</small><strong>{gel(weekAmount)}</strong></button></header>
  {statsOpen&&<section className="tow-stats-panel" aria-label="დასრულებული გამოძახებების სტატისტიკა"><div className="tow-stats-head"><div><small>დასრულებული გამოძახებები</small><strong>{gel(statsAmount)}</strong><span>{statsTrips.length} გამოძახება · შეთავაზებული ჯამი</span></div><button type="button" aria-label="სტატისტიკის დახურვა" onClick={()=>setStatsOpen(false)}><X size={18}/></button></div><div className="tow-stats-period">{[['day','დღე'],['week','კვირა'],['month','თვე'],['custom','შუალედი']].map(([key,label])=><button key={key} type="button" className={statsPeriod===key?'selected':''} onClick={()=>setStatsPeriod(key)}>{label}</button>)}</div>{statsPeriod==='custom'&&<div className="tow-stats-dates"><label>დან<input type="date" value={customStart} onChange={e=>setCustomStart(e.target.value)}/></label><label>მდე<input type="date" value={customEnd} onChange={e=>setCustomEnd(e.target.value)}/></label></div>}<div className="tow-stats-list">{statsTrips.length?statsTrips.map(r=><article key={r.id}><span><b>{r.city} → {r.destinationCity}</b><small>{new Date(millis(r.updatedAt)).toLocaleDateString('ka-GE')}</small></span><strong>{gel(Number(r.quote)||0)}</strong></article>):<p>არჩეულ პერიოდში დასრულებული გამოძახებები არ არის.</p>}</div><small className="tow-stats-footnote">თანხა ითვლება დასრულებულ გამოძახებებში დაფიქსირებული შეთავაზებებით; აპში გადახდა არ მუშავდება.</small></section>}
  {menuOpen&&<div className="tow-map-menu-layer"><button type="button" className="tow-map-menu-backdrop" aria-label="მენიუს დახურვა" onClick={()=>setMenuOpen(false)}/><aside className="tow-map-menu" aria-label="ევაკუატორის მენიუ"><div className="tow-map-menu-head"><div><b>PARTFLOW</b><small>ევაკუატორის სამუშაო სივრცე</small></div><button type="button" aria-label="მენიუს დახურვა" onClick={()=>setMenuOpen(false)}><X size={20}/></button></div><button type="button" onClick={()=>setMenuOpen(false)}><Menu size={18}/>გამოძახებები</button><button type="button" onClick={()=>{setMenuOpen(false);onNavigate?.('profile')}}><UserRound size={18}/>პროფილი და პარამეტრები</button><button type="button" onClick={()=>{setMenuOpen(false);setProfileOpen(true)}}><UserRound size={18}/>მძღოლის პროფილი</button><button type="button" onClick={()=>{setMenuOpen(false);onNavigate?.('support')}}><LifeBuoy size={18}/>მხარდაჭერა</button><button type="button" className="tow-theme-toggle" role="switch" aria-checked={dark} onClick={()=>onToggleTheme?.()}>{dark?<Sun size={18}/>:<Moon size={18}/>} {dark?'ღია თემა':'მუქი თემა'}</button><div className="tow-map-menu-footer">მძღოლის ანგარიში · {driver?.status==='approved'?'დამტკიცებულია':'შემოწმების პროცესში'}</div></aside></div>}
  {selectedRequest&&<div className="tow-map-route-label"><span>ევაკუატორი → მომხმარებელი</span><span>მომხმარებელი → დანიშნულება</span><small>სავალი მარშრუტი ითვლება OpenStreetMap-ის OSRM სერვისით.</small>{!validPoint(selectedRequest.destinationLocation)&&<small>ამ შეკვეთას დანიშნულების რუკის წერტილი არ აქვს</small>}{routeApproximate&&<small>მარშრუტის სერვისი მიუწვდომელია — ნაჩვენებია პირდაპირი მონაკვეთები</small>}{!validPoint(driverPoint)&&<small>მარშრუტის საჩვენებლად დააფიქსირე შენი მდებარეობა</small>}</div>}
  <section className={'tow-request-sheet'+(sheetOpen?' expanded':'')} aria-label="გამოძახებების სია">
- <button className="tow-map-location" type="button" aria-label="ჩემი მდებარეობა" title="ჩემი მდებარეობა" disabled={busy||demo} onClick={()=>void run(async()=>setDriverPoint(await locateTowCustomer(navigator.geolocation)),'შენი მდებარეობა დაფიქსირდა')}><Crosshair size={22} aria-hidden="true"/></button>
+ <button className="tow-map-location" type="button" aria-label="ჩემი მდებარეობა" title="ჩემი მდებარეობა" aria-pressed={followLocation} disabled={demo} onClick={()=>{setError('');setFollowLocation(follow=>!follow)}}><Crosshair size={22} aria-hidden="true"/></button>
  <button className="tow-sheet-handle" type="button" aria-expanded={sheetOpen} aria-label={sheetOpen?'მოთხოვნების პანელის დაკეცვა':'მოთხოვნების პანელის გაშლა'} onPointerDown={e=>{sheetGesture.current={startY:e.clientY,dragged:false};e.currentTarget.setPointerCapture(e.pointerId)}} onPointerUp={e=>{const delta=e.clientY-sheetGesture.current.startY;if(Math.abs(delta)>32){sheetGesture.current.dragged=true;setSheetOpen(delta<0)}}} onPointerCancel={()=>{sheetGesture.current.dragged=false}} onClick={()=>{if(sheetGesture.current.dragged){sheetGesture.current.dragged=false;return}setSheetOpen(v=>!v)}}><span/><b>{driverVisible.length?`გამოძახებები · ${driverVisible.length}`:'გამოძახებები'}</b><i>{sheetOpen?'⌄':'⌃'}</i></button>
  <div className="tow-sheet-content"><div className="tow-sheet-title"><div><strong>მოთხოვნები</strong><small>{driverAvailable.length} ახალი · {driverActive.length} აქტიური</small></div><div className="tow-driver-tabs">{[['all','ყველა'],['sos','SOS'],['intercity','საქალაქთაშორისო']].map(([id,label])=><button key={id} type="button" className={driverTab===id?'selected':''} onClick={()=>setDriverTab(id)}>{label}</button>)}</div></div>
  {driverVisible.length===0?<div className="tow-search-empty"><span className="tow-search-pulse">⌕</span><strong>მოთხოვნა იძებნება</strong><p>ახალი გამოძახებები აქ გამოჩნდება</p></div>:<div className="tow-sheet-list">{driverVisible.map(r=><article key={r.id} className={'tow-sheet-request'+(mapRequestId===r.id?' selected':'')}><button type="button" className="tow-sheet-select" onClick={()=>{setMapRequestId(r.id);setSheetOpen(false)}}><b>{r.mode==='sos'?'SOS გამოძახება':'დაგეგმილი გადაყვანა'}</b><span>{r.city} · {r.origin}</span><span>→ {r.destinationCity} · {r.destination}</span><small>{r.vehicle} · {conditionNames[r.condition]} · {TOW_STATES[r.status]}</small></button><TowCard r={r} uid={uid} driver={driver} clock={clock} busy={busy} run={run}/></article>)}</div>}</div>

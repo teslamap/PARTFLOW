@@ -165,3 +165,14 @@
   border-color: #354452;
   color: #e4eaf0;
 }
+
+.tow-request-sheet > .tow-map-location[aria-pressed="true"] {
+  color: #1262a2;
+  background: #eaf5ff;
+  border-color: #83b4de;
+}
+.tow-theme-dark .tow-request-sheet > .tow-map-location[aria-pressed="true"] {
+  color: #b7e0ff;
+  background: #1d384e;
+  border-color: #5588b0;
+}
