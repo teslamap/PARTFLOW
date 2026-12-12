@@ -92,6 +92,22 @@ export function createAdminDeletion({db,auth}){
   // Auth is last. If Auth removal fails, the pending job can be retried.
   try{await auth.deleteUser(uid)}catch(e){if(e.code!=='auth/user-not-found')throw e}
  }
+ async function beginDeletion(job,actor,targetType,targetId,parentId){
+  return db.runTransaction(async tx=>{
+   const existing=await tx.get(job);
+   if(existing.data()?.status==='completed')return false;
+   if(targetType==='shop'||targetType==='service'){
+    const business=col('shops').doc(targetId);
+    if((await tx.get(business)).exists)tx.update(business,{deletionPending:true,status:'suspended'});
+   }
+   if(targetType==='request'||targetType==='order'){
+    const lock=col('deletions').doc(targetId);
+    if(!(await tx.get(lock)).exists)tx.set(lock,{requestedBy:actor,status:'pending',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});
+   }
+   tx.set(job,{actor,targetType,targetId,...(parentId?{parentId}:{}),status:'pending',updatedAt:FieldValue.serverTimestamp(),createdAt:existing.data()?.createdAt||FieldValue.serverTimestamp()},{merge:true});
+   return true;
+  });
+ }
  async function owned({actor,targetType,targetId,parentId,confirmation}){
   if(!safe(actor)||!safe(targetId)||!['request','offer','order','shop','service','serviceOrder','driver','towRequest'].includes(targetType))fail(400,'წაშლის ობიექტი არასწორია');
   if(confirmation!=='DELETE '+targetId)fail(400,'დადასტურების ტექსტი არ ემთხვევა');
@@ -109,9 +125,8 @@ export function createAdminDeletion({db,auth}){
    const shopOwner=shop.exists&&shop.data().ownerId===actor,customer=record.exists&&record.data().customerId===actor&&record.data().status==='pending';
    if(!record.exists||(!shopOwner&&!customer))fail(403,'ამ სერვისის შეკვეთის წაშლის უფლება არ გაქვს');
   }
-  const jobType=targetType==='order'?'request':targetType,key=jobType+'_'+(parentId?parentId+'_':'')+targetId,job=col('admin_deletion_jobs').doc(key),existing=await job.get();
-  if(existing.exists&&existing.data().status==='completed')return {deleted:true};
-  await job.set({actor,targetType,targetId,...(parentId?{parentId}:{}),status:'pending',updatedAt:FieldValue.serverTimestamp(),createdAt:existing.data()?.createdAt||FieldValue.serverTimestamp()},{merge:true});
+  const jobType=targetType==='order'?'request':targetType,key=jobType+'_'+(parentId?parentId+'_':'')+targetId,job=col('admin_deletion_jobs').doc(key);
+  if(!await beginDeletion(job,actor,targetType,targetId,parentId))return {deleted:true};
   try{
    if(targetType==='request')await removeRequest(targetId);
    else if(targetType==='order')await removeRequest(targetId);
@@ -136,8 +151,7 @@ export function createAdminDeletion({db,auth}){
    try{const identity=await auth.getUser(targetId);if(identity.customClaims?.superadmin===true)fail(409,'სუპერადმინის ანგარიშის წაშლა დაუშვებელია')}catch(e){if(e.status)throw e;if(e.code!=='auth/user-not-found')throw e}
   }
   const jobType=targetType==='order'?'request':targetType,key=jobType+'_'+(parentId?parentId+'_':'')+targetId,job=col('admin_deletion_jobs').doc(key);
-  const existing=await job.get();if(existing.exists&&existing.data().status==='completed')return {deleted:true};
-  await job.set({actor,targetType,targetId,...(parentId?{parentId}:{}),status:'pending',updatedAt:FieldValue.serverTimestamp(),createdAt:existing.data()?.createdAt||FieldValue.serverTimestamp()},{merge:true});
+  if(!await beginDeletion(job,actor,targetType,targetId,parentId))return {deleted:true};
   try{
    if(targetType==='account')await removePerson(targetId);
    else if(targetType==='request')await removeRequest(targetId);
