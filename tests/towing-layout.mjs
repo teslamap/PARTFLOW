@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
@@ -10,6 +11,7 @@ globalThis.location={search:'',href:'http://localhost/customer.html'};
 const server=await createServer({server:{middlewareMode:true},appType:'custom',plugins:[{name:'isolated-test-firebase',enforce:'pre',resolveId(source,importer){if(source==='./firebase'&&importer?.includes('/src/'))return 'virtual:test-firebase'},load(id){if(id==='virtual:test-firebase')return 'export const auth={currentUser:null},db={},app={},config={},appCheckReady=Promise.resolve(false);export async function androidAppCheckToken(){return null}';}}]});
 try{
  const {CustomerTowing,TowDriverPanel,TowDriverApprovals}=await server.ssrLoadModule('/src/towing-ui.tsx');
+ const towingSource=await readFile(new URL('../src/towing-ui.tsx',import.meta.url),'utf8');
  const {AdminShopMap,CustomerShopMap}=await server.ssrLoadModule('/src/shop-map.tsx');
  const allShops=Array.from({length:350},(_,i)=>({id:'s'+i,name:'Map Shop '+i,city:'ბათუმი',status:'approved'}));const adminMap=renderToStaticMarkup(createElement(AdminShopMap,{demo:true,shops:allShops}));assert.match(adminMap,/Map Shop 349/);assert.match(adminMap,/pf-map-large/);
  const chosen=renderToStaticMarkup(createElement(CustomerShopMap,{data:{user:{id:'u'},shops:[{id:'winner',name:'Winning shop',city:'ბათუმი'},{id:'loser',name:'Competing shop',city:'თბილისი'}],requests:[{id:'r',ownerId:'u',acceptedOfferId:'o',part:'Part'}],offers:[{id:'o',requestId:'r',shopId:'winner'}]}}));assert.match(chosen,/Winning shop/);assert.doesNotMatch(chosen,/Competing shop/);
@@ -22,7 +24,8 @@ try{
  assert.doesNotMatch(customer,/მძღოლის რეგისტრაცია|დამტკიცებაზე გაგზავნა|მძღოლების დამტკიცება/);
  assert.match(scheduled,/name="pickupAt"/);assert.match(scheduled,/type="datetime-local" required/);
  assert.match(scheduled,/ჩემი მდებარეობის დაფიქსირება/);assert.match(scheduled,/დანიშნულების წერტილი/);
- assert.match(driver,/მოთხოვნა იძებნება/);assert.match(driver,/tow-driver-map-screen/);assert.match(driver,/aria-label="გამოძახებების სია"/);assert.match(driver,/მძღოლის პროფილი/);assert.match(driver,/ჩემი მდებარეობა/);
+ assert.match(driver,/მოთხოვნა იძებნება/);assert.match(driver,/tow-driver-map-screen/);assert.match(driver,/aria-label="გამოძახებების სია"/);assert.match(driver,/tow-weekly-notch/);assert.match(driver,/tow-map-menu-button/);assert.match(driver,/ჩემი მდებარეობა/);
+ assert.match(towingSource,/onPointerDown/);assert.match(towingSource,/onPointerUp/);assert.match(towingSource,/setTimeout\(\(\)=>setNotice\(''\),2800\)/);assert.match(towingSource,/დღე.*კვირა.*თვე.*შუალედი/);assert.match(towingSource,/პროფილი და პარამეტრები/);assert.match(towingSource,/მძღოლის პროფილი/);
  for(const html of [driver,admin])assert.doesNotMatch(html,/name="origin"|name="destination"|name="pickupAt"/);
  assert.doesNotMatch(admin,/დამტკიცებაზე გაგზავნა/);
  const driverPage=render(TowingApp);assert.match(driverPage,/მძღოლის პანელი/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
