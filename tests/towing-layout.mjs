@@ -19,11 +19,11 @@ try{
  const App=(await server.ssrLoadModule('/src/partflow.tsx')).default;
  const render=(C,props={})=>renderToStaticMarkup(createElement(C,{user:{name:'Test',role:'customer'},demo:true,...props}));
  const customer=render(CustomerTowing),scheduled=render(CustomerTowing,{initialMode:'intercity'}),driver=render(TowDriverPanel),admin=render(TowDriverApprovals,{user:{name:'Admin',role:'admin'}});
- assert.match(customer,/SOS — სასწრაფო/);assert.match(customer,/ჩემი მდებარეობის დაფიქსირება/);
- const liveCustomer=render(CustomerTowing,{demo:false});assert.match(liveCustomer,/მდებარეობაზე წვდომას მოგთხოვს/);assert.doesNotMatch(liveCustomer,/<button[^>]*disabled[^>]*>ევაკუატორის გამოძახება/);
+ assert.match(customer,/SOS — სასწრაფო/);assert.match(customer,/შენი მდებარეობა ავტომატურად განისაზღვრება/);assert.match(customer,/მონიშნე მხოლოდ დანიშნულების წერტილი/);assert.match(customer,/დანიშნულების წერტილის არჩევა/);assert.doesNotMatch(customer,/name="origin"|name="vehicle"|name="phone"|name="condition"/);
+ const liveCustomer=render(CustomerTowing,{demo:false});assert.match(liveCustomer,/ანგარიშის ნომერი იტვირთება/);assert.match(liveCustomer,/<button[^>]*disabled[^>]*>SOS გამოძახება/);
  assert.doesNotMatch(customer,/მძღოლის რეგისტრაცია|დამტკიცებაზე გაგზავნა|მძღოლების დამტკიცება/);
  assert.match(scheduled,/name="pickupAt"/);assert.match(scheduled,/type="datetime-local" required/);
- assert.match(scheduled,/ჩემი მდებარეობის დაფიქსირება/);assert.match(scheduled,/დანიშნულების წერტილი/);
+ assert.match(scheduled,/რუკაზე აირჩიე საწყისი ადგილი ან გამოიყენე შენი მდებარეობა/);assert.match(scheduled,/დანიშნულების წერტილი/);
  assert.match(driver,/მოთხოვნა იძებნება/);assert.match(driver,/tow-driver-map-screen/);assert.match(driver,/aria-label="გამოძახებების სია"/);assert.match(driver,/tow-weekly-notch/);assert.match(driver,/tow-map-menu-button/);assert.match(driver,/ჩემი მდებარეობა/);
  assert.match(towingSource,/onPointerDown/);assert.match(towingSource,/onPointerUp/);assert.match(towingSource,/setPointerCapture\(e\.pointerId\)/);assert.match(towingSource,/setTimeout\(\(\)=>setNotice\(''\),2800\)/);assert.match(towingSource,/დღე.*კვირა.*თვე.*შუალედი/);assert.match(towingSource,/პროფილი და პარამეტრები/);assert.match(towingSource,/მძღოლის პროფილი/);
  for(const html of [driver,admin])assert.doesNotMatch(html,/name="origin"|name="destination"|name="pickupAt"/);
