@@ -2,12 +2,11 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {doc,onSnapshot,setDoc,serverTimestamp,updateDoc} from 'firebase/firestore';
 import {auth,db} from './firebase';
 import {CITIES} from './core.mjs';
-import {useFeatures} from './use-features';
 import {UserRound,MapPin,Phone,ShieldCheck,Save,LockKeyhole,CheckCircle2,Mail} from 'lucide-react';
 import './profile.css';
 
 export function ProfileEditor({uid,name,city,demo=false,accountType='customer'}:any){
- const enabled=useFeatures(),contactEnabled=enabled('phoneContact'),accountLabel=accountType==='driver'?'მძღოლის ანგარიში':accountType==='shop'?'ბიზნესის მფლობელი':'მომხმარებლის ანგარიში';
+ const contactEnabled=true,accountLabel=accountType==='driver'?'მძღოლის ანგარიში':accountType==='shop'?'ბიზნესის მფლობელი':'მომხმარებლის ანგარიში';
  const [value,setValue]=useState(name||''),[cityValue,setCityValue]=useState(city||'თბილისი'),[phone,setPhone]=useState(''),[originalPhone,setOriginalPhone]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[phoneError,setPhoneError]=useState('');
  useEffect(()=>{setValue(name||'');setCityValue(city||'თბილისი');setStatus('')},[uid,name,city]);
  useEffect(()=>{setPhone('');setOriginalPhone('');setPhoneError('');if(!uid||demo||!contactEnabled)return;return onSnapshot(doc(db,'pf_contacts',uid),s=>{const p=s.data()?.phone||'';setPhone(p);setOriginalPhone(p)},()=>setPhoneError('საკონტაქტო ნომერი ვერ ჩაიტვირთა.'));},[uid,demo,contactEnabled]);
