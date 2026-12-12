@@ -28,7 +28,7 @@ try{
  assert.match(towingSource,/onPointerDown/);assert.match(towingSource,/onPointerUp/);assert.match(towingSource,/setPointerCapture\(e\.pointerId\)/);assert.match(towingSource,/setTimeout\(\(\)=>setNotice\(''\),2800\)/);assert.match(towingSource,/დღე.*კვირა.*თვე.*შუალედი/);assert.match(towingSource,/პროფილი და პარამეტრები/);assert.match(towingSource,/მძღოლის პროფილი/);
  for(const html of [driver,admin])assert.doesNotMatch(html,/name="origin"|name="destination"|name="pickupAt"/);
  assert.doesNotMatch(admin,/დამტკიცებაზე გაგზავნა/);
- const driverPage=render(TowingApp);assert.match(driverPage,/მძღოლის პანელი/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
+ const driverPage=render(TowingApp);assert.match(driverPage,/tow-app-theme/);assert.match(driverPage,/მუქი თემა/);assert.match(driverPage,/role="switch" aria-checked="false"/);assert.match(driverPage,/tow-driver-map-screen/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
  for(const role of ['shop','admin','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
  globalThis.location.search='?demo=1';const MobileCustomer=(await server.ssrLoadModule('/src/mobile-customer.tsx')).default;const mobile=render(MobileCustomer);assert.match(mobile,/SOS — ევაკუატორი/);assert.match(mobile,/დაგეგმილი გადაყვანა/);assert.doesNotMatch(mobile,/მძღოლის რეგისტრაცია/);
  const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
