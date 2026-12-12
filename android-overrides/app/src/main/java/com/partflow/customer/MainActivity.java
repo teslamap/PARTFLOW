@@ -76,7 +76,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(root);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString()+" PartflowAndroid/4");
+        settings.setUserAgentString(settings.getUserAgentString()+" PartflowAndroid/5");
         settings.setGeolocationEnabled(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(false);settings.setAllowContentAccess(true);
@@ -142,7 +142,31 @@ public class MainActivity extends AppCompatActivity {
     private void loadHome(){failure.setVisibility(View.GONE);web.setVisibility(View.VISIBLE);web.loadUrl("https://"+HOST+PATH+"?app=android&v="+System.currentTimeMillis(),Collections.singletonMap("Cache-Control","no-cache"));}
     @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==41&&files!=null){files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode,data));files=null;}}
     @Override protected void onStop(){super.onStop();backgroundAt=System.currentTimeMillis();CookieManager.getInstance().flush();}
-    @Override protected void onResume(){super.onResume();if(web!=null&&backgroundAt>0&&System.currentTimeMillis()-backgroundAt>60000){web.evaluateJavascript("Boolean(document.querySelector('[aria-modal=\"true\"],input:focus,textarea:focus'))",active->{if("false".equals(active))loadHome();});}backgroundAt=0;}
+    // Revalidate the live page on return. Keep the running view and HTTP cache
+    // when the Vite asset URLs have not changed, or a form is in progress.
+    private static final String CHECK_UPDATE =
+        "(async()=>{\n" +
+        " const busy=()=>document.hidden||document.readyState!=='complete'||document.querySelector('[aria-modal=\"true\"],dialog[open],input:focus,textarea:focus,select:focus,[contenteditable=true]:focus')||[...document.querySelectorAll('input,textarea,select')].some(el=>el.type==='file'?el.files.length:el.tagName==='SELECT'?[...el.options].some(o=>o.selected!==o.defaultSelected):['checkbox','radio'].includes(el.type)?el.checked!==el.defaultChecked:el.value!==el.defaultValue);\n" +
+        " if(busy()||window.__pfChecking)return;\n" +
+        " window.__pfChecking=true;\n" +
+        " try{\n" +
+        " const url=new URL(location.href);\n" +
+        " url.searchParams.set('v',Date.now());\n" +
+        " const response=await fetch(url,{cache:'no-store',redirect:'error'});\n" +
+        " if(!response.ok||!response.headers.get('content-type')?.includes('text/html'))return;\n" +
+        " const next=new DOMParser().parseFromString(await response.text(),'text/html');\n" +
+        " const assets=doc=>Array.from(doc.querySelectorAll('script[type=module][src],link[rel=stylesheet][href],link[rel=modulepreload][href]'),e=>e.getAttribute('src')||e.getAttribute('href')).join('|');\n" +
+        " if(next.querySelector('script[type=module][src]')&&assets(next)!==assets(document)&&!busy())location.replace(url.href);\n" +
+        " }catch{}finally{window.__pfChecking=false}\n" +
+        "})()\n";
+    @Override protected void onResume(){
+        super.onResume();
+        if(web!=null && backgroundAt>0 && System.currentTimeMillis()-backgroundAt>60000
+            && web.getVisibility()==View.VISIBLE && web.getUrl()!=null && allowed(Uri.parse(web.getUrl()))){
+            web.evaluateJavascript(CHECK_UPDATE,null);
+        }
+        backgroundAt=0;
+    }
     @Override public void onBackPressed(){web.evaluateJavascript("Boolean(document.querySelector('[aria-modal=\"true\"]'))",modal->{if("true".equals(modal)){web.evaluateJavascript("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))",null);}else if(web.canGoBack())web.goBack();else moveTaskToBack(true);});}
     @Override protected void onDestroy(){finishLocation(false);if(files!=null)files.onReceiveValue(null);if(web!=null){web.stopLoading();web.destroy();}super.onDestroy();}
 }
