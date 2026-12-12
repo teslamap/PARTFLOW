@@ -7,7 +7,7 @@ const env=await initializeTestEnvironment({projectId:'demo-partflow',firestore:{
 const db=uid=>env.authenticatedContext(uid,{email:uid+'@example.com',email_verified:true}).firestore();
 const alice=db('alice'),bob=db('bob'),carol=db('carol'),other=db('other'),admin=db('admin'),anon=env.unauthenticatedContext().firestore();
 const dr=(d,id)=>doc(d,'pf_tow_drivers',id),rr=(d,id)=>doc(d,'pf_tow_requests',id);
-const details={mode:'sos',city:'ბათუმი',destinationCity:'ქობულეთი',origin:'ბათუმი, რუსთაველის 1',destination:'სერვისი',vehicle:'Toyota Prius 2015',condition:'blocked',phone:'+995555123456',notes:'',location:{lat:41.64,lng:41.63}};
+const details={mode:'sos',city:'ბათუმი',destinationCity:'ქობულეთი',origin:'ბათუმი, რუსთაველის 1',destination:'სერვისი',vehicle:'Toyota Prius 2015',condition:'blocked',phone:'+995555123456',notes:'',location:{lat:41.64,lng:41.63},destinationLocation:{lat:41.65,lng:41.64}};
 async function seed(id,patch={}){await env.withSecurityRulesDisabled(async c=>{await updateDoc(rr(c.firestore(),id),patch)})}
 async function request(d=details){return (await createTowRequest(alice,'alice',d)).id}
 try{
