@@ -37,7 +37,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function validCategory(d){return d.keys().hasAll(['name','createdAt']) && d.keys().hasOnly(['name','createdAt']) && text(d.name,80) && d.createdAt is timestamp;}
     match /pf_contacts/{uid} {
       allow read: if signed() && request.auth.uid==uid;
-      allow create,update: if signed() && request.auth.uid==uid && flag('phoneContact','ON') && request.resource.data.keys().hasOnly(['phone','phoneVerified','updatedAt']) && request.resource.data.phone is string && request.resource.data.phone.matches('[+]9955[0-9]{8}') && request.resource.data.phoneVerified==false && request.resource.data.updatedAt==request.time;
+      allow create,update: if signed() && request.auth.uid==uid && request.resource.data.keys().hasOnly(['phone','phoneVerified','updatedAt']) && request.resource.data.phone is string && request.resource.data.phone.matches('[+]9955[0-9]{8}') && request.resource.data.phoneVerified==false && request.resource.data.updatedAt==request.time;
       allow delete: if signed() && request.auth.uid==uid;
     }
     match /pf_rewards/{uid} {allow read: if signed() && uid==request.auth.uid && flag('loyaltyPoints','OFF'); allow write: if false;}
