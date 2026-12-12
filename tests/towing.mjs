@@ -14,7 +14,7 @@ assert.throws(()=>requestFields({...base,location:{lat:91,lng:41}},now));
 assert.throws(()=>requestFields({...base,destinationLocation:null},now));
 assert.throws(()=>requestFields({...base,destinationLocation:{lat:41,lng:181}},now));
 assert.throws(()=>requestFields({...base,city:'OTHER'},now));
-assert.throws(()=>requestFields({...base,condition:'unknown'},now));
+assert.equal(requestFields({...base,condition:'unknown'},now).condition,'unknown');
 assert.throws(()=>requestFields({...base,phone:'555'},now));
 assert.throws(()=>requestFields({...base,notes:'x'.repeat(1001)},now));
 const intercity={...base,mode:'intercity',pickupAt:new Date(now+3600000).toISOString()};
