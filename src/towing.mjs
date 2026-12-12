@@ -14,7 +14,7 @@ export function requestFields(d,now=Date.now()){
  const point=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
  if(!point(location))throw Error('მიუთითე საწყისი მდებარეობა');
  if(!point(destinationLocation))throw Error('რუკაზე დანიშნულების წერტილი მონიშნე');
- if(!['rolls','blocked','accident'].includes(d.condition))throw Error('აირჩიე მანქანის მდგომარეობა');
+ if(!['rolls','blocked','accident','unknown'].includes(d.condition))throw Error('აირჩიე მანქანის მდგომარეობა');
  return {mode:d.mode,city:d.city,destinationCity:d.destinationCity,origin:text(d.origin,300),destination:text(d.destination,300),vehicle:text(d.vehicle,160),condition:d.condition,notes,phone:d.phone,pickupAt,location,destinationLocation,scope:d.mode==='sos'?'city':'all'};
 }
 export async function createTowRequest(db,uid,d){return addDoc(collection(db,'pf_tow_requests'),{...requestFields(d),ownerId:uid,status:'searching',driverId:null,quote:null,driverName:null,driverPhone:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),expandedAt:null})}
