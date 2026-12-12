@@ -80,7 +80,18 @@
 .tow-map-topbar .tow-map-menu-button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;color:#142b40;border:1px solid #e3e8ed;justify-self:start}
 .tow-map-topbar .tow-weekly-notch{width:min(156px,100%);justify-self:center;min-width:0;min-height:48px;padding:7px 14px 8px;border:0;border-radius:0 0 17px 17px;background:#142b40;color:#fff;display:grid;justify-items:center;align-content:center;gap:1px;margin:-8px 0 0;box-shadow:0 5px 12px #142b4025}
 .tow-weekly-notch small{font-size:9px;color:#d2dbe3;white-space:nowrap}.tow-weekly-notch strong{font-size:15px;line-height:1.15;font-weight:800;white-space:nowrap}
-.tow-map-topbar .tow-map-location{min-height:40px;padding:8px 10px;font-size:10px;background:#142b40;color:#fff;justify-self:end}
+.tow-request-sheet > .tow-map-location {
+  position: absolute;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(100% + 12px);
+  width: 48px;
+  height: 48px;
+  border: 1px solid #e3e8ed;
+  border-radius: 50%;
+  background: #fff;
+  color: #142b40;
+  box-shadow: 0 3px 14px #11223335;
+}
 .tow-stats-panel{position:absolute;z-index:7;top:76px;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 24px));max-height:68dvh;overflow:auto;padding:14px;background:#fff;border:1px solid #e4e9ee;border-radius:16px;box-shadow:0 8px 32px #12233230;color:#1e2c3a}
 .tow-stats-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.tow-stats-head>div{display:grid;gap:4px}.tow-stats-head small{font-size:10px;color:#7c8996}.tow-stats-head strong{font-size:24px}.tow-stats-head span{font-size:10px;color:#82909d}.tow-stats-head button,.tow-profile-head button,.tow-map-menu-head button{width:38px;height:38px;min-height:38px;border:1px solid #e6eaee;border-radius:50%;background:#fff;color:#657383;display:grid;place-items:center;padding:0}
 .tow-stats-period{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:14px 0 10px;padding:4px;background:#f1f4f6;border-radius:10px}.tow-stats-period button{min-height:36px;border:0;border-radius:8px;background:transparent;color:#667382;font-size:10px}.tow-stats-period button.selected{background:#fff;color:#bd6538;box-shadow:0 1px 5px #14233212;font-weight:700}
@@ -89,7 +100,7 @@
 .tow-map-menu-layer{position:absolute;z-index:20;inset:0}.tow-map-menu-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#101c28a8}.tow-map-menu{position:absolute;top:0;bottom:0;left:0;width:min(300px,86vw);padding:calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));background:#fff;box-shadow:10px 0 35px #101c2830;display:flex;flex-direction:column;gap:5px;animation:tow-menu-in .18s ease-out}.tow-map-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 5px 17px;margin-bottom:10px;border-bottom:1px solid #e9edf0}.tow-map-menu-head>div{display:grid;gap:5px}.tow-map-menu-head b{font-size:17px;letter-spacing:-.3px}.tow-map-menu-head small{font-size:10px;color:#81909d}.tow-map-menu>button{min-height:48px;border:0;border-radius:10px;background:#fff;color:#344656;display:flex;align-items:center;gap:12px;text-align:left;padding:0 12px;font-size:12px}.tow-map-menu>button:hover{background:#f3f6f8}.tow-map-menu>button svg{color:#bd6538}.tow-map-menu-footer{margin-top:auto;padding:14px 10px;border-top:1px solid #e9edf0;color:#7f8c98;font-size:10px}
 .tow-map-profile{z-index:8}.tow-profile-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.tow-profile-head b{font-size:13px}
 @keyframes tow-menu-in{from{transform:translateX(-14px);opacity:.7}to{transform:translateX(0);opacity:1}}
-@media(max-width:360px){.tow-map-topbar{grid-template-columns:38px minmax(100px,1fr) 80px;gap:5px;padding:7px}.tow-map-topbar .tow-map-menu-button{width:38px;height:38px}.tow-map-topbar .tow-map-location{padding:5px 4px;font-size:8px}.tow-map-topbar .tow-weekly-notch{padding-left:8px;padding-right:8px}.tow-weekly-notch small{font-size:8px}.tow-weekly-notch strong{font-size:13px}}
+@media(max-width:360px){.tow-map-topbar{grid-template-columns:minmax(38px,1fr) minmax(100px,156px) minmax(38px,1fr);gap:5px;padding:7px}.tow-map-topbar .tow-map-menu-button{width:38px;height:38px}.tow-map-topbar .tow-weekly-notch{padding-left:8px;padding-right:8px}.tow-weekly-notch small{font-size:8px}.tow-weekly-notch strong{font-size:13px}}
 
 /* Towing workspace theme: light by default, shared with the support page. */
 .tow-app-theme{min-height:100vh;background:#f6f7f9;color:#202733;transition:background-color .2s,color .2s}
@@ -130,7 +141,7 @@
 .tow-driver-map-screen.tow-theme-dark .pf-map .leaflet-tile{filter:brightness(.72) saturate(.75)}
 .tow-driver-map-screen.tow-theme-dark .tow-map-topbar,.tow-driver-map-screen.tow-theme-dark .tow-stats-panel,.tow-driver-map-screen.tow-theme-dark .tow-map-profile{background:#192431;border-color:#354452;color:#e4eaf0}
 .tow-driver-map-screen.tow-theme-dark .tow-map-topbar .tow-map-menu-button,.tow-driver-map-screen.tow-theme-dark .tow-stats-head button,.tow-driver-map-screen.tow-theme-dark .tow-profile-head button{background:#222f3c;border-color:#354452;color:#e4eaf0}
-.tow-driver-map-screen.tow-theme-dark .tow-map-topbar .tow-weekly-notch,.tow-driver-map-screen.tow-theme-dark .tow-map-topbar .tow-map-location{background:#ee8748;color:#17212b}
+.tow-driver-map-screen.tow-theme-dark .tow-map-topbar .tow-weekly-notch{background:#ee8748;color:#17212b}
 .tow-driver-map-screen.tow-theme-dark .tow-weekly-notch small{color:#38291e}
 .tow-driver-map-screen.tow-theme-dark .tow-request-sheet{background:#192431;color:#e4eaf0}
 .tow-driver-map-screen.tow-theme-dark .tow-sheet-handle{color:#e4eaf0}
@@ -148,3 +159,9 @@
 .tow-driver-map-screen.tow-theme-dark .tow-map-menu>button:hover{background:#222f3c}
 .tow-driver-map-screen.tow-theme-dark .tow-map-menu-head button{background:#222f3c;border-color:#354452;color:#e4eaf0}
 .tow-driver-map-screen.tow-theme-dark .tow-map-route-label,.tow-driver-map-screen.tow-theme-dark .tow-map-error,.tow-driver-map-screen.tow-theme-dark .tow-map-notice,.tow-driver-map-screen.tow-theme-dark .pf-map-wrap>p[role=status],.tow-driver-map-screen.tow-theme-dark .pf-map-wrap>p[role=alert]{background:#192431;color:#e4eaf0}
+
+.tow-theme-dark .tow-request-sheet > .tow-map-location {
+  background: #222f3c;
+  border-color: #354452;
+  color: #e4eaf0;
+}
