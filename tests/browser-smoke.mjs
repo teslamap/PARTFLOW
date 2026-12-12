@@ -14,7 +14,7 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)missing.push(r.url())});
-  await page.goto(base+name+'.html?demo=1');await page.locator('#root').locator('h1,h2').first().waitFor({timeout:20000});
+  await page.goto(base+name+'.html?demo=1');if(name==='towing'){await page.locator('[aria-label="გამოძახებების სია"]').waitFor({timeout:20000});await page.getByText('მოთხოვნა იძებნება').waitFor({timeout:20000});}else await page.locator('#root').locator('h1,h2').first().waitFor({timeout:20000});
   if(['customer','shop','admin','superadmin'].includes(name)){
    await page.locator('.demo-banner').waitFor();
    if(name==='customer'){await page.locator('.page-heading button.primary').click();await page.locator('[role=dialog] form').waitFor();await page.keyboard.press('Escape');await page.locator('[role=dialog]').waitFor({state:'hidden'});}
