@@ -10,10 +10,12 @@ export function requestFields(d,now=Date.now()){
  const notes=String(d.notes||'').trim();if(notes.length>1000)throw Error('შენიშვნა ზედმეტად გრძელია');
  const pickupAt=d.mode==='intercity'?Timestamp.fromMillis(new Date(d.pickupAt).getTime()):null;
  if(d.mode==='intercity'&&(!Number.isFinite(pickupAt.toMillis())||pickupAt.toMillis()<=now))throw Error('აირჩიე მომავალი თარიღი და დრო');
- const location=d.mode==='sos'?d.location:null;
- if(d.mode==='sos'&&(!location||!Number.isFinite(location.lat)||!Number.isFinite(location.lng)||Math.abs(location.lat)>90||Math.abs(location.lng)>180))throw Error('მიუთითე შენი მდებარეობა');
+ const location=d.location,destinationLocation=d.destinationLocation;
+ const point=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180;
+ if(!point(location))throw Error('მიუთითე საწყისი მდებარეობა');
+ if(!point(destinationLocation))throw Error('რუკაზე დანიშნულების წერტილი მონიშნე');
  if(!['rolls','blocked','accident'].includes(d.condition))throw Error('აირჩიე მანქანის მდგომარეობა');
- return {mode:d.mode,city:d.city,destinationCity:d.destinationCity,origin:text(d.origin,300),destination:text(d.destination,300),vehicle:text(d.vehicle,160),condition:d.condition,notes,phone:d.phone,pickupAt,location,scope:d.mode==='sos'?'city':'all'};
+ return {mode:d.mode,city:d.city,destinationCity:d.destinationCity,origin:text(d.origin,300),destination:text(d.destination,300),vehicle:text(d.vehicle,160),condition:d.condition,notes,phone:d.phone,pickupAt,location,destinationLocation,scope:d.mode==='sos'?'city':'all'};
 }
 export async function createTowRequest(db,uid,d){return addDoc(collection(db,'pf_tow_requests'),{...requestFields(d),ownerId:uid,status:'searching',driverId:null,quote:null,driverName:null,driverPhone:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),expandedAt:null})}
 export async function applyTowDriver(db,uid,d){if(!TOW_CITIES.includes(d.city)||!/^\+9955\d{8}$/.test(d.phone))throw Error('ქალაქი ან ნომერი არასწორია');return setDoc(doc(db,'pf_tow_drivers',uid),{ownerId:uid,name:text(d.name,100),phone:d.phone,city:d.city,truck:text(d.truck,160),status:'pending',updatedAt:serverTimestamp()},{merge:true})}
