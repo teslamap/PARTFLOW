@@ -147,7 +147,7 @@ export function createAdminDeletion({db,auth}){
   if(!await isSuperadmin(db,token||{uid:actor}))fail(403,'მხოლოდ სუპერადმინს შეუძლია');
   if(targetType==='account'){
    const target=await col('members').doc(targetId).get();
-   if(target.data()?.role==='superadmin')fail(409,'სუპერადმინის ანგარიშის წაშლა დაუშვებელია');
+   if(['admin','superadmin'].includes(target.data()?.role))fail(409,'ადმინის ანგარიშის წაშლა დაუშვებელია');
    try{const identity=await auth.getUser(targetId);if(identity.customClaims?.superadmin===true)fail(409,'სუპერადმინის ანგარიშის წაშლა დაუშვებელია')}catch(e){if(e.status)throw e;if(e.code!=='auth/user-not-found')throw e}
   }
   const jobType=targetType==='order'?'request':targetType,key=jobType+'_'+(parentId?parentId+'_':'')+targetId,job=col('admin_deletion_jobs').doc(key);
