@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'firestore.rules'
       - 'entries/**'
       - 'build-tools/**'
       - 'public/**'
