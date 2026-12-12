@@ -1,5 +1,6 @@
 import {writeFileSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {createHash} from 'node:crypto';
 import type {Plugin} from 'vite';
 const names:Record<string,string>={customer:'მომხმარებელი',towing:'ევაკუატორი',shop:'ავტომაღაზია',admin:'ადმინი',superadmin:'სუპერადმინი','mobile-customer':'მობილური მომხმარებელი'};
 export function standaloneHTML(shared=false):Plugin {
@@ -8,11 +9,18 @@ export function standaloneHTML(shared=false):Plugin {
     configureServer(server){server.middlewares.use((req,_res,next)=>{if(req.url&&/^\/(customer|shop|admin|superadmin|mobile-customer|services|towing|index)\.html(?:\?|$)/.test(req.url))req.url='/entries'+req.url;next();});},
     generateBundle(_options,bundle){
       const icon=readFileSync(resolve(root,'public/favicon.svg')).toString('base64');
+      const shellFiles=Object.values(bundle).filter(file=>
+        file.type==='chunk'||(file.type==='asset'&&/\.(?:css|woff2?|ttf|otf)$/i.test(file.fileName))
+      ).map(file=>file.fileName).sort();
+      const version=createHash('sha256').update(shellFiles.join('\n')).digest('hex').slice(0,12);
+      const precache=shellFiles.map(file=>'./'+file);
+      const worker=`const CACHE_PREFIX='partflow-shell-';\nconst CACHE_NAME=CACHE_PREFIX+'${version}';\nconst PRECACHE=${JSON.stringify(precache)};\nconst STATIC_EXT=/\\.(?:js|mjs|css|woff2?|ttf|otf|svg|png|jpe?g|webp|ico)$/i;\nconst normalizeNavigation=request=>{const url=new URL(request.url);url.search='';url.hash='';return new Request(url.href,{method:'GET',credentials:request.credentials,mode:'same-origin'});};\nself.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);await cache.addAll(PRECACHE);await self.skipWaiting();})()));\nself.addEventListener('activate',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE_NAME);for(const name of await caches.keys()){if(name===CACHE_NAME||!name.startsWith(CACHE_PREFIX))continue;const old=await caches.open(name);for(const request of await old.keys()){if(request.mode==='navigate'){const response=await old.match(request);if(response)await cache.put(normalizeNavigation(request),response);}}await caches.delete(name);}await self.clients.claim();})()));\nself.addEventListener('fetch',event=>{const request=event.request;if(request.method!=='GET')return;const url=new URL(request.url);if(url.origin!==self.location.origin)return;if(request.mode==='navigate'){event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const key=normalizeNavigation(request);try{const response=await fetch(request);if(response.ok)await cache.put(key,response.clone());return response;}catch(error){const cached=await cache.match(key);if(cached)return cached;throw error;}})());return;}if(!STATIC_EXT.test(url.pathname))return;event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const cached=await cache.match(request);if(cached)return cached;const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response;})());});\n`;
+      this.emitFile({type:'asset',fileName:'sw.js',source:worker});
       for(const [key,asset] of Object.entries(bundle)){
         if(asset.type!=='asset'||!key.endsWith('.html'))continue;
         const filename=key.split('/').pop()!,role=filename.replace('.html','');
         let html=String(asset.source);
-        if(shared){html=html.replace(/\b(src|href)="\.\.\//g,'$1="./');delete bundle[key];this.emitFile({type:'asset',fileName:filename,source:html});continue;}
+        if(shared){html=html.replace(/\b(src|href)="\.\.\//g,'$1="./');html=registerWorker(html);delete bundle[key];this.emitFile({type:'asset',fileName:filename,source:html});continue;}
         html=html.replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g,(_tag,url)=>{
           const chunk=bundle[url.replace(/^\//,'')];
           if(!chunk||chunk.type!=='chunk')throw Error('Missing application bundle: '+url);
@@ -43,10 +51,15 @@ export function standaloneHTML(shared=false):Plugin {
     </section>
   </main>
 </div>`);
+        html=registerWorker(html);
         delete bundle[key];
         this.emitFile({type:'asset',fileName:filename,source:html});
       }
     },
     writeBundle(options,bundle){if(shared)return;for(const asset of Object.values(bundle)){if(asset.type==='asset'&&asset.fileName.endsWith('.html'))writeFileSync(resolve(root,asset.fileName),String(asset.source));}},
   };
+}
+function registerWorker(html:string){
+  const registration='<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register(new URL("./sw.js",location.href),{scope:new URL("./",location.href).pathname,updateViaCache:"none"}).catch(()=>{}));}</script>';
+  return html.includes('</body>')?html.replace('</body>',registration+'</body>'):html+registration;
 }
