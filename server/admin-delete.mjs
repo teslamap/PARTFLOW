@@ -61,9 +61,19 @@ export function createAdminDeletion({db,auth}){
    if(target.data()?.role==='superadmin')throw Error('Cannot delete superadmin accounts');
   }
   const key=targetType+'_'+targetId,job=col('admin_deletion_jobs').doc(key);
-  const existing=await job.get();
-  if(existing.exists&&existing.data().status==='completed')return {deleted:true};
-  await job.set({actor,targetType,targetId,status:'pending',updatedAt:FieldValue.serverTimestamp(),createdAt:existing.data()?.createdAt||FieldValue.serverTimestamp()},{merge:true});
+  const completed=await db.runTransaction(async tx=>{
+   const existing=await tx.get(job);
+   if(existing.data()?.status==='completed')return true;
+   // Keep the lock on the parent as well so staff writes can validate all eight catalog references.
+   if(targetType==='shop'||targetType==='service'){
+    const business=col('shops').doc(targetId);
+    const snapshot=await tx.get(business);
+    if(snapshot.exists)tx.update(business,{deletionPending:true,status:'suspended'});
+   }
+   tx.set(job,{actor,targetType,targetId,status:'pending',updatedAt:FieldValue.serverTimestamp(),createdAt:existing.data()?.createdAt||FieldValue.serverTimestamp()},{merge:true});
+   return false;
+  });
+  if(completed)return {deleted:true};
   try{
    if(targetType==='chat'){const offer=await col('offers').doc(targetId).get();if(!offer.exists)throw Error('Chat not found');for(const name of ['messages','chat_activity','chat_admins','confirmations'])await drain(name,'offerId',targetId);}
    else if(targetType==='support')await ownDoc('support_threads',targetId);
