@@ -22,10 +22,10 @@ service cloud.firestore {
     function founder(){return signed() && request.auth.token.get('email_verified',false)==true && (request.auth.token.get('superadmin',false)==true || (!claimsOnly() && request.auth.token.get('email','')=='suloanani1@gmail.com'));}
     function superadmin(){return founder() || (signed() && !claimsOnly() && get(/databases/$(database)/documents/pf_members/$(request.auth.uid)).data.role == 'superadmin');}
     function admin(){return superadmin();}
-    function deleting(id){return exists(/databases/$(database)/documents/pf_deletions/$(id))||adminDeletionPending('request',id);}
+    function deleting(id){return exists(/databases/$(database)/documents/pf_deletions/$(id))||adminDeletionPending('request',id)||adminDeletionPending('order',id);}
     function orderDeletionPending(id){return adminDeletionPending('order',id);}
     function offerDeletionPending(id){return adminDeletionPending('offer',id);}
-    function serviceOrderDeletionPending(id){return adminDeletionPending('serviceOrder',id);}
+    function serviceOrderDeletionPending(parentId,id){let key='serviceOrder_'+parentId+'_'+id;let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(key);let data=exists(job)?get(job).data:{};return data.get('targetType','')=='serviceOrder'&&data.get('targetId','')==id&&data.get('status','')=='pending';}
     function towRequestDeletionPending(id){return adminDeletionPending('towRequest',id);}
     function supportDeletionPending(id){return adminDeletionPending('support',id);}
     function chatDeletionPending(id){return adminDeletionPending('chat',id);}
@@ -117,8 +117,8 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     // Only the customer, business owner and superadmin can read them.
     function validServiceOrder(uid,d){return d.keys().hasAll(['businessId','customerId','description','status','createdAt','updatedAt']) && d.keys().hasOnly(['businessId','customerId','description','status','createdAt','updatedAt']) && d.businessId==uid && text(d.businessId,128) && text(d.customerId,128) && text(d.description,2000) && d.status in ['pending','accepted','completed','cancelled'] && d.createdAt is timestamp && d.updatedAt==request.time;}
     match /pf_shops/{uid}/serviceOrders/{id} {
-      allow read: if signed() && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid) || resource.data.customerId==request.auth.uid);
-      allow create: if signed() && !serviceOrderDeletionPending(id) && flag('orders','ON') && servicePublic(uid) && validServiceOrder(uid,request.resource.data) && request.resource.data.customerId==request.auth.uid && !serviceOwner(uid) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+      allow read: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid) || resource.data.customerId==request.auth.uid);
+      allow create: if signed() && !serviceOrderDeletionPending(uid,id) && flag('orders','ON') && servicePublic(uid) && validServiceOrder(uid,request.resource.data) && request.resource.data.customerId==request.auth.uid && !serviceOwner(uid) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
       allow update: if signed() && !serviceOrderDeletionPending(id) && !nestedBusinessDeletionPending(uid) && validServiceOrder(uid,request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && ((resource.data.status in ['pending','accepted'] && request.resource.data.status=='cancelled' && (resource.data.customerId==request.auth.uid || serviceOwner(uid) || superadmin()))
@@ -127,7 +127,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     }
     // Customer collection-group history remains available after suspension.
     match /{parent=**}/serviceOrders/{id} {
-      allow read: if signed() && !nestedBusinessDeletionPending(resource.data.businessId) && resource.data.customerId==request.auth.uid;
+      allow read: if signed() && !serviceOrderDeletionPending(resource.data.businessId,id) && !nestedBusinessDeletionPending(resource.data.businessId) && resource.data.customerId==request.auth.uid;
     }
     function setupDay(d){return d is map && d.keys().hasOnly(['open','start','end']) && d.open is bool && d.start is int && d.end is int && d.start>=0 && d.start<=1439 && d.end>=0 && d.end<=1439 && (d.open?d.end>d.start:(d.start==0&&d.end==0));}
     function setupWeek(w){return w is list && w.size()==7 && setupDay(w[0]) && setupDay(w[1]) && setupDay(w[2]) && setupDay(w[3]) && setupDay(w[4]) && setupDay(w[5]) && setupDay(w[6]);}
