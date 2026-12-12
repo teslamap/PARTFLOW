@@ -11,7 +11,7 @@ service cloud.firestore {
     function flag(key,fallback){return exists(/databases/$(database)/documents/pf_settings/control)?get(/databases/$(database)/documents/pf_settings/control).data.flags.get(key,fallback)=='ON':fallback=='ON';}
     // Server-only deletion jobs freeze normal client access while a bounded cascade is pending.
     function adminDeletionPending(type,id){let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(type+'_'+id);return exists(job)&&get(job).data.status=='pending';}
-    function accountDeletionPending(uid){let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$( 'account_'+uid);let data=exists(job)?get(job).data:{};return data.get('status','') in ['pending','completed'];}
+    function accountDeletionPending(uid){let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$('account_'+uid);let data=exists(job)?get(job).data:{};return data.get('status','') in ['pending','completed'];}
     function shopIdentityDeletionPending(uid){return adminDeletionPending('shop',uid)||adminDeletionPending('service',uid);}
     function businessDeletionPending(uid,ownerId){return shopIdentityDeletionPending(uid)||(ownerId is string&&accountDeletionPending(ownerId));}
     function nestedBusinessDeletionPending(uid){let shop=/databases/$(database)/documents/pf_shops/$(uid);let data=exists(shop)?get(shop).data:{};return shopIdentityDeletionPending(uid)||(data.get('ownerId','') is string&&accountDeletionPending(data.get('ownerId','')));}
