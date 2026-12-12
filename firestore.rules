@@ -10,7 +10,7 @@ service cloud.firestore {
     function validInfrastructure(d){return d.keys().hasAll(['requestDays','chatDays','garageDays','logoDays','updatedBy','updatedAt']) && d.keys().hasOnly(['requestDays','chatDays','garageDays','logoDays','updatedBy','updatedAt']) && d.requestDays is int && d.requestDays>=1 && d.requestDays<=3650 && d.chatDays is int && d.chatDays>=1 && d.chatDays<=3650 && d.garageDays is int && d.garageDays>=1 && d.garageDays<=3650 && d.logoDays is int && d.logoDays>=1 && d.logoDays<=3650 && d.updatedBy is string && d.updatedAt is timestamp;}
     function flag(key,fallback){return exists(/databases/$(database)/documents/pf_settings/control)?get(/databases/$(database)/documents/pf_settings/control).data.flags.get(key,fallback)=='ON':fallback=='ON';}
     // Server-only deletion jobs freeze normal client access while a bounded cascade is pending.
-    function adminDeletionPending(type,id){let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(type+'_'+id);let data=exists(job)?get(job).data:{};return data.get('targetType','')==type&&data.get('targetId','')==id&&data.get('status','')=='pending';}
+    function adminDeletionPending(type,id){let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(type+'_'+id);let data=exists(job)?get(job).data:{};return data.get('status','')=='pending';}
     function accountDeletionPending(uid){return adminDeletionPending('account',uid);}
     function shopIdentityDeletionPending(uid){return adminDeletionPending('shop',uid)||adminDeletionPending('service',uid);}
     function businessDeletionPending(uid,ownerId){return shopIdentityDeletionPending(uid)||(ownerId is string&&accountDeletionPending(ownerId));}
@@ -25,7 +25,7 @@ service cloud.firestore {
     function deleting(id){return exists(/databases/$(database)/documents/pf_deletions/$(id))||adminDeletionPending('request',id)||adminDeletionPending('order',id);}
     function orderDeletionPending(id){return adminDeletionPending('order',id);}
     function offerDeletionPending(id){return adminDeletionPending('offer',id);}
-    function serviceOrderDeletionPending(parentId,id){let key='serviceOrder_'+parentId+'_'+id;let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(key);let data=exists(job)?get(job).data:{};return data.get('targetType','')=='serviceOrder'&&data.get('targetId','')==id&&data.get('status','')=='pending';}
+    function serviceOrderDeletionPending(parentId,id){let key='serviceOrder_'+parentId+'_'+id;let job=/databases/$(database)/documents/pf_admin_deletion_jobs/$(key);let data=exists(job)?get(job).data:{};return data.get('status','')=='pending';}
     function towRequestDeletionPending(id){return adminDeletionPending('towRequest',id);}
     function supportDeletionPending(id){return adminDeletionPending('support',id);}
     function chatDeletionPending(id){return adminDeletionPending('chat',id);}
