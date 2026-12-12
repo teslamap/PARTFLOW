@@ -119,7 +119,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     match /pf_shops/{uid}/serviceOrders/{id} {
       allow read: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid) || resource.data.customerId==request.auth.uid);
       allow create: if signed() && !serviceOrderDeletionPending(uid,id) && flag('orders','ON') && servicePublic(uid) && validServiceOrder(uid,request.resource.data) && request.resource.data.customerId==request.auth.uid && !serviceOwner(uid) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
-      allow update: if signed() && !serviceOrderDeletionPending(id) && !nestedBusinessDeletionPending(uid) && validServiceOrder(uid,request.resource.data)
+      allow update: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && validServiceOrder(uid,request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && ((resource.data.status in ['pending','accepted'] && request.resource.data.status=='cancelled' && (resource.data.customerId==request.auth.uid || serviceOwner(uid) || superadmin()))
           || ((superadmin() || (serviceOwner(uid) && servicePublic(uid))) && ((resource.data.status=='pending' && request.resource.data.status=='accepted') || (resource.data.status=='accepted' && request.resource.data.status=='completed'))));
