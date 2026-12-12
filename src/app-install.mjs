@@ -21,7 +21,7 @@ function isStandalone(){return Boolean(window.matchMedia?.('(display-mode: stand
 
 export async function initAppInstallPrompt(){
  const role=document.documentElement.dataset.role;
- if(!['customer','mobile-customer'].includes(role)||new URLSearchParams(location.search).has('demo'))return;
+ if(!['customer','mobile-customer'].includes(role))return;
  const platform=detectInstallPlatform(navigator.userAgent,navigator.maxTouchPoints||0);
  if(platform==='other'||isStandalone()||/PartflowAndroid\//i.test(navigator.userAgent))return;
  const installedAt=Number(readStorage(INSTALLED_KEY)||0);

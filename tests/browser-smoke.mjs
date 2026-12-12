@@ -14,13 +14,11 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)missing.push(r.url())});
-  await page.goto(base+name+'.html?demo=1');if(name==='towing'){await page.locator('[aria-label="გამოძახებების სია"]').waitFor({timeout:20000});await page.getByText('მოთხოვნა იძებნება').waitFor({timeout:20000});}else await page.locator('#root').locator('h1,h2').first().waitFor({timeout:20000});
-  if(['customer','shop','admin','superadmin'].includes(name)){
-   await page.locator('.demo-banner').waitFor();
-   if(name==='customer'){await page.locator('.page-heading button.primary').click();await page.locator('[role=dialog] form').waitFor();await page.keyboard.press('Escape');await page.locator('[role=dialog]').waitFor({state:'hidden'});}
-   if(name==='shop'){await page.locator('.sidebar nav button').first().click();}
-  }
-  if(['mobile-customer','app'].includes(name)){await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'ახალი მოთხოვნა',exact:true}).first().click();await page.locator('[role=dialog] form').waitFor();await page.keyboard.press('Escape');await page.locator('[role=dialog]').waitFor({state:'hidden'});}
+  // Old shared demo links should now open the ordinary entry screen.
+  await page.goto(base+name+'.html?demo=1');
+  const selector=name==='services'?'#root h1, #root h2':['mobile-customer','app'].includes(name)?'.mc-auth':'.auth-card';
+  await page.locator(selector).first().waitFor({timeout:20000});
+  assert.equal(await page.locator('.demo-toggle,.demo-banner,.mc-demo,.mc-demo-link,a[href*="demo=1"]').count(),0,name+' exposes demo UI');
   assert.deepEqual(errors,[],name+' JS errors');assert.deepEqual(missing,[],name+' missing local assets');await page.close();console.log('PASS browser smoke: '+name);
  }
 }finally{await browser.close();await new Promise(r=>server.close(r))}
