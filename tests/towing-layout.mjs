@@ -25,7 +25,7 @@ try{
  assert.match(scheduled,/name="pickupAt"/);assert.match(scheduled,/type="datetime-local" required/);
  assert.match(scheduled,/ჩემი მდებარეობის დაფიქსირება/);assert.match(scheduled,/დანიშნულების წერტილი/);
  assert.match(driver,/მოთხოვნა იძებნება/);assert.match(driver,/tow-driver-map-screen/);assert.match(driver,/aria-label="გამოძახებების სია"/);assert.match(driver,/tow-weekly-notch/);assert.match(driver,/tow-map-menu-button/);assert.match(driver,/ჩემი მდებარეობა/);
- assert.match(towingSource,/onPointerDown/);assert.match(towingSource,/onPointerUp/);assert.match(towingSource,/setTimeout\(\(\)=>setNotice\(''\),2800\)/);assert.match(towingSource,/დღე.*კვირა.*თვე.*შუალედი/);assert.match(towingSource,/პროფილი და პარამეტრები/);assert.match(towingSource,/მძღოლის პროფილი/);
+ assert.match(towingSource,/onPointerDown/);assert.match(towingSource,/onPointerUp/);assert.match(towingSource,/setPointerCapture\(e\.pointerId\)/);assert.match(towingSource,/setTimeout\(\(\)=>setNotice\(''\),2800\)/);assert.match(towingSource,/დღე.*კვირა.*თვე.*შუალედი/);assert.match(towingSource,/პროფილი და პარამეტრები/);assert.match(towingSource,/მძღოლის პროფილი/);
  for(const html of [driver,admin])assert.doesNotMatch(html,/name="origin"|name="destination"|name="pickupAt"/);
  assert.doesNotMatch(admin,/დამტკიცებაზე გაგზავნა/);
  const driverPage=render(TowingApp);assert.match(driverPage,/მძღოლის პანელი/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
