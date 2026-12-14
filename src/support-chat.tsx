@@ -14,8 +14,34 @@ export function SupportChat({uid,admin=false,shop=false,driver=false,onOpenMenu}
  useEffect(()=>{if(!uid||!admin||!search.trim())return;let cancelled=false;const sources:[string,string][]=[['pf_members','customer'],['pf_shops','shop'],['pf_tow_drivers','driver']];Promise.allSettled(sources.map(async ([c,kind])=>{const snap=await getDocs(query(collection(db,c),limit(500)));return snap.docs.filter(d=>kind!=='shop'||d.data().businessType!=='auto_service').filter(d=>kind!=='customer'||!['superadmin','admin'].includes(d.data().role)).map(d=>({id:kind==='customer'?d.id:kind==='shop'?'shop_'+(d.data().ownerId||d.id):'driver_'+d.id,ownerId:kind==='shop'?(d.data().ownerId||d.id):d.id,kind,name:d.data().name||d.id} as Item))})).then(results=>{if(cancelled)return;setPeople([...new Map(results.flatMap(x=>x.status==='fulfilled'?x.value:[]).map(v=>[v.id,v])).values()]);if(results.every(x=>x.status==='rejected'))setError('ანგარიშების ძებნაზე წვდომა შეზღუდულია. შეამოწმე Firebase-ის წესები.');else setError('')});return()=>{cancelled=true}},[uid,admin,search]);
  const messageStop=useRef<(()=>void)|null>(null);
  const threadExists=useRef(false);
- useEffect(()=>{setThreadReady(false);setThread(null);setMessages([]);setError('');threadExists.current=false;if(!selected)return;return onSnapshot(doc(db,'pf_support_threads',selected),s=>{threadExists.current=s.exists();if(!s.exists()){messageStop.current?.();messageStop.current=null;setMessages([]);setError('');setBody('')}setThread(s.exists()?{id:s.id,...s.data()} as Item:null);setThreadReady(true)},e=>setError(e.message))},[selected]);
- useEffect(()=>{setMessages([]);if(!selected||!thread)return;let active=true;const stop=onSnapshot(query(collection(db,'pf_support_threads',selected,'messages'),orderBy('createdAt','desc'),limit(100)),s=>{if(active&&threadExists.current)setMessages(s.docs.map(d=>({id:d.id,...d.data()})).reverse())},e=>{if(!active||!threadExists.current)return;setError(e.code==='permission-denied'?'მიმოწერაზე წვდომა შეზღუდულია.':e.message)});const cleanup=()=>{active=false;stop()};messageStop.current=cleanup;return()=>{cleanup();if(messageStop.current===cleanup)messageStop.current=null}},[selected,!!thread]);
+ const [confirmedThread,setConfirmedThread]=useState('');
+ useEffect(()=>{
+  setThreadReady(false);setThread(null);setMessages([]);setError('');setConfirmedThread('');threadExists.current=false;
+  if(!selected)return;
+  return onSnapshot(doc(db,'pf_support_threads',selected),{includeMetadataChanges:true},s=>{
+   threadExists.current=s.exists();
+   if(!s.exists()){messageStop.current?.();messageStop.current=null;setConfirmedThread('');setMessages([]);setError('');setBody('')}
+   else if(!s.metadata.hasPendingWrites&&!s.metadata.fromCache)setConfirmedThread(selected);
+   setThread(s.exists()?{id:s.id,...s.data()} as Item:null);setThreadReady(true);
+  },e=>setError(e.message));
+ },[selected]);
+ useEffect(()=>{
+  setMessages([]);if(!selected||!thread||confirmedThread!==selected)return;
+  let active=true,stop:(()=>void)|undefined,timer:ReturnType<typeof setTimeout>|undefined,retries=0;
+  const listen=()=>{
+   if(!active||!threadExists.current)return;
+   stop=onSnapshot(query(collection(db,'pf_support_threads',selected,'messages'),orderBy('createdAt','desc'),limit(100)),s=>{
+    if(active&&threadExists.current){retries=0;setError('');setMessages(s.docs.map(d=>({id:d.id,...d.data()})).reverse())}
+   },e=>{
+    if(!active||!threadExists.current)return;
+    if(e.code==='permission-denied'&&retries<4){timer=setTimeout(listen,300*2**retries++);return}
+    setError(e.code==='permission-denied'?'მიმოწერაზე წვდომა შეზღუდულია.':e.message);
+   });
+  };
+  const cleanup=()=>{active=false;stop?.();if(timer!==undefined)clearTimeout(timer)};
+  messageStop.current=cleanup;listen();
+  return()=>{cleanup();if(messageStop.current===cleanup)messageStop.current=null};
+ },[selected,!!thread,confirmedThread]);
  const history=useRef<HTMLDivElement>(null);
  useEffect(()=>{const viewport=history.current;if(viewport)viewport.scrollTop=viewport.scrollHeight},[messages,thread?.status]);
  const candidate=people.find(p=>p.id===selected);
