@@ -85,7 +85,7 @@ export function SupportChat({uid,admin=false,shop=false,driver=false,onOpenMenu}
    </form>}
   </section>;
  }
- return <section className="commerce pf-support"><h2>PARTFLOW მხარდაჭერა</h2><p className="muted">ერთი ისტორია, ცალკე საუბრის სესიები. საუბრის დაწყება და დასრულება ორივე მხარეს შეუძლია.</p>
+ return <section className="commerce pf-support pf-support-new"><div className="pf-support-page-heading"><span className="pf-support-mark"><Headset size={20}/></span><div><h2>PARTFLOW მხარდაჭერა</h2><p className="muted">ერთი ისტორია, ცალკე საუბრის სესიები. საუბრის დაწყება და დასრულება ორივე მხარეს შეუძლია.</p></div></div>
  {admin&&<div className="pf-support-search"><label>მოძებნე მომხმარებელი, მაღაზია ან ევაკუატორი<input aria-label="მხარდაჭერის ადრესატის ძებნა" value={search} onChange={e=>setSearch(e.target.value)} placeholder="სახელი, დასახელება ან ID"/></label>{search.trim()&&<div className="pf-support-results">{filtered.map(p=><button type="button" key={p.id} onClick={()=>{setSelected(p.id);setSearch('')}}>{kindLabel(p.kind)} · {p.name}</button>)}{!filtered.length&&<p>შედეგი ვერ მოიძებნა</p>}</div>}</div>}
  {admin&&<label>არსებული საუბრები<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">აირჩიე საუბარი</option>{threads.map(t=><option key={t.id} value={t.id}>{kindLabel(t.kind)} · {people.find(p=>p.id===t.id)?.name||t.ownerId} · {t.status==='open'?'აქტიური':'დასრულებული'}</option>)}{selected&&!threads.some(t=>t.id===selected)&&<option value={selected}>{candidate?.name||selected} · ახალი საუბარი</option>}</select></label>}
  {error&&<p role="alert" className="form-error">{error}</p>}

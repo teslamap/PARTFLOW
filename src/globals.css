@@ -17,3 +17,5 @@ html:has(.app-commerce),body:has(.app-commerce){height:100%;overflow:hidden}
 .app-commerce main{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .app-commerce main>header{flex:0 0 75px}
 .app-commerce .commerce-page{width:100%;max-width:none;flex:1;min-height:0;margin:0;padding:12px 22px 16px;display:flex;flex-direction:column;overflow:hidden}
+
+.app-commerce .commerce-page>footer{display:none}

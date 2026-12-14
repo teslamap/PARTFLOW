@@ -36,3 +36,19 @@
 .app-commerce .commerce .pf-chat-shell{flex:1;min-height:0}
 .app-commerce .pf-support{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
 .app-commerce .pf-support-history{height:100%;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+
+
+/* Support runs as its own sidebar page and shares the refreshed messenger visual. */
+.app-commerce .pf-support-new{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:0;overflow:hidden}
+.pf-support-page-heading{display:flex;align-items:center;gap:12px;flex:0 0 auto;padding:12px 16px;border:1px solid #e5ebf0;border-radius:15px;background:#fff}
+.pf-support-mark{width:42px;height:42px;display:grid;place-items:center;flex:0 0 auto;border-radius:13px;background:#f4effa;color:#705091}
+.pf-support-page-heading h2{font-size:16px;color:#172b3d}.pf-support-page-heading p{margin:3px 0 0!important;font-size:11px;color:#788694}
+.app-commerce .pf-support-new .pf-support-toolbar{flex:0 0 auto;border:1px solid #e5ebf0;background:#fff}
+.app-commerce .pf-support-new .pf-support-history{flex:1;width:100%;min-height:0;max-height:none;padding:20px;border:1px solid #e2e9ed;border-radius:17px;background:#f7f0e6;overscroll-behavior:contain}
+.app-commerce .pf-support-new .pf-support-mine,.app-commerce .pf-support-new .pf-support-other{max-width:min(78%,680px);padding:12px 15px;border-radius:15px;font-size:13px;line-height:1.6}
+.app-commerce .pf-support-new .pf-support-mine{border:1px solid #e5eee8;border-radius:15px 15px 3px 15px;background:#e4f1ec;align-self:flex-end}
+.app-commerce .pf-support-new .pf-support-other{border:1px solid #e2e9ed;border-radius:15px 15px 15px 3px;background:#fff;align-self:flex-start}
+.app-commerce .pf-support-new .pf-support-compose{flex:0 0 auto;display:flex;align-items:flex-end;gap:10px;padding:10px;border:1px solid #e2e9ed;border-radius:18px;background:#fff}
+.app-commerce .pf-support-new .pf-support-compose textarea{min-height:46px;max-height:150px;resize:vertical;flex:1;margin:0;border:0;border-radius:13px;background:#f5f7f9}
+.app-commerce .pf-support-new .pf-support-compose button{width:46px;height:46px;flex:0 0 auto;border-radius:50%;background:#142332;color:white}
+@media(max-width:760px){.app-commerce .pf-support-new .pf-support-history{padding:14px}.app-commerce .pf-support-new .pf-support-mine,.app-commerce .pf-support-new .pf-support-other{max-width:92%}}

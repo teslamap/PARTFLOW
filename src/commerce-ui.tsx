@@ -6,7 +6,6 @@ import {collection,doc,onSnapshot,query,where,orderBy,limit,setDoc,serverTimesta
 import {db} from './firebase';
 import {confirmOrder,changeOrder,nextStatuses,orderLabels} from './commerce.mjs';
 import {ChatWorkspace} from './chat-workspace';
-import {SupportChat} from './support-chat';
 import {enableAndroidPush} from './push';
 import {MARKETPLACE_ENABLED,OrderReview} from './marketplace';
 import {CANCEL_REASONS} from './marketplace-policy.mjs';
@@ -24,7 +23,7 @@ export function CommerceHub({data,admin=false,demo=false,onOpenRequest,target,on
  return demo?<p>ჩატი და შეკვეთები ხელმისაწვდომია ანგარიშით შესვლის შემდეგ.</p>:uid?<Hub key={uid+':'+admin} data={data} uid={uid} admin={admin} onOpenRequest={onOpenRequest} target={target} onlyTab={onlyTab}/>:null;
 }
 function Hub({data,uid,admin,onOpenRequest,target,onlyTab}:any){const feature=useFeatures();
- const [tab,setTab]=useState(onlyTab||'chat'),[chatSection,setChatSection]=useState<'chat'|'support'>('chat'),[offerId,setOfferId]=useState(''),[selected,setSelected]=useState(''),[error,setError]=useState(''),[marking,setMarking]=useState(false),[unreadOnly,setUnreadOnly]=useState(false);
+ const [tab,setTab]=useState(onlyTab||'chat'),[offerId,setOfferId]=useState(''),[selected,setSelected]=useState(''),[error,setError]=useState(''),[marking,setMarking]=useState(false),[unreadOnly,setUnreadOnly]=useState(false);
  useEffect(()=>{if(onlyTab)return;if(target?.orderId){setSelected(target.orderId);setTab('orders')}else if(target?.offerId){setOfferId(target.offerId);setTab('chat')}},[target]);
  const orders=useRows(['pf_orders'],[...(admin?[]:[where(document.documentElement.dataset.role==='shop'?'shopId':'ownerId','==',uid)]),orderBy('createdAt','desc'),limit(300)],uid+':orders');
  const receipts=useRows(['pf_inbox',uid,'receipts'],[],uid+':receipts');
@@ -38,7 +37,7 @@ function Hub({data,uid,admin,onOpenRequest,target,onlyTab}:any){const feature=us
  return <section className="commerce">{[orders.error,receipts.error,incoming.error,confirmations.error,error].filter(Boolean).map((e,i)=><p role="alert" key={i}>{e}</p>)}
  
  {tab==='notifications'&&<><div className="commerce-actions"><button type="button" aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(!unreadOnly)}>მხოლოდ წაუკითხავი</button><button type="button" disabled={marking||!unread} onClick={()=>void markAll()}>ყველას წაკითხულად მონიშვნა</button></div>{feature('pushNotifications')&&<button type="button" onClick={async()=>{try{await enableAndroidPush(uid);setError('Android Push ჩართულია')}catch(e:any){setError(e.message)}}}>Android Push-ის ჩართვა</button>}{!notices.length&&<p>შეტყობინებები ჯერ არ არის.</p>}{unreadOnly&&!unread&&<p>წაუკითხავი შეტყობინებები არ არის.</p>}{notices.filter(n=>!unreadOnly||!read.has(n.id)).map(n=><button className="commerce-notice" type="button" key={n.id} onClick={()=>void openNotice(n)}>{read.has(n.id)?'✓':'●'} {n.label} · #{n.requestId.slice(0,6)}</button>)}</>}
- {tab==='chat'&&<><nav className="commerce-actions commerce-chat-sections" aria-label="ჩატის განყოფილებები"><button type="button" aria-pressed={chatSection==='chat'} onClick={()=>setChatSection('chat')}>საუბრები</button><button type="button" aria-pressed={chatSection==='support'} onClick={()=>setChatSection('support')}>მხარდაჭერა</button></nav>{chatSection==='chat'?<ChatWorkspace notificationReceipts={receipts.rows} data={data} uid={uid} admin={admin} targetOfferId={offerId}/>:<SupportChat uid={uid} admin={admin} shop={document.documentElement.dataset.role==='shop'}/>}</>}
+ {tab==='chat'&&<ChatWorkspace notificationReceipts={receipts.rows} data={data} uid={uid} admin={admin} targetOfferId={offerId}/>}
  {tab==='orders'&&<>{MARKETPLACE_ENABLED&&<details className="pf-market-panel"><summary>გაუქმების მიზეზების სტატისტიკა</summary>{Object.entries(CANCEL_REASONS).map(([k,v])=><p key={k}>{v}: {orders.rows.filter(o=>o.status==='cancelled'&&o.cancelReason===k).length}</p>)}<p>ძველი / დაუზუსტებელი: {orders.rows.filter(o=>o.status==='cancelled'&&!o.cancelReason).length}</p><small>ჩატვირთული შეკვეთები</small></details>}<label>შეკვეთის ძებნა / სტატუსი<input placeholder="მოთხოვნა, სტატუსი ან დავა" onChange={e=>setSelected('search:'+e.target.value)}/></label>{!orders.rows.length&&<p>შეკვეთები ჯერ არ არის.</p>}{orders.rows.filter(o=>!selected.startsWith('search:')||[o.id,orderLabels[o.status],o.dispute==='open'?'დავა':''].join(' ').includes(selected.slice(7))).map(o=><Order key={o.id} order={o} uid={uid} admin={admin} request={data.requests.find((r:Row)=>r.id===o.requestId)} data={data} expanded={selected===o.id} select={()=>setSelected(selected===o.id?'':o.id)}/>)}
  {!admin&&data.offers.filter((o:Row)=>o.ownerId===uid&&data.requests.some((r:Row)=>r.acceptedOfferId===o.id)&&!orders.rows.some(x=>x.offerId===o.id)).map((o:Row)=><button key={o.id} type="button" onClick={async()=>{try{await confirmOrder(db,uid,o.id)}catch(e:any){setError(e.message)}}}>არჩეული შეთავაზებიდან შეკვეთის შექმნა · {o.shopName}</button>)}</>}
  </section>;
