@@ -55,3 +55,18 @@ html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"])
 
 html:is([data-role="customer"],[data-role="shop"]) .app-commerce .pf-chat-shell{height:100%;min-height:0;max-height:none}
 @media(max-width:760px){html:is([data-role="customer"],[data-role="shop"]) .app-commerce .pf-chat-shell{height:100%;min-height:0}}
+
+
+/* Order status opens a focused, scrollable list of order and additional-part cards. */
+.pf-chat-order-status{flex:0 0 auto;padding:7px 10px;border:0;border-radius:8px;background:#f4f6f8;color:#5a6470;font-size:10px;font-weight:700;cursor:pointer}
+.pf-chat-order-status.confirmed{background:#e8f3ed;color:#287253}
+.pf-chat-order-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(15,26,39,.48)}
+.pf-chat-order-dialog{width:min(620px,100%);max-height:min(82dvh,780px);display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e9ed;border-radius:18px;background:#fff;box-shadow:0 24px 80px #101b2a45;color:#193440}
+.pf-chat-order-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #e2e9ed;background:#fff}
+.pf-chat-order-dialog-head h2{font-size:17px;margin:0!important}.pf-chat-order-dialog-head p{margin:4px 0 0!important;color:#71808d;font-size:11px}
+.pf-chat-order-dialog-head button{width:36px;height:36px;flex:0 0 auto;border:0;border-radius:10px;background:#f4f6f8;color:#43515f}
+.pf-chat-order-card-list{display:grid;gap:12px;min-height:0;overflow-y:auto;padding:16px;overscroll-behavior:contain}
+.pf-chat-order-list-card{padding:16px;border:1px solid #e2e9ed;border-radius:14px;background:#fff}
+.pf-chat-order-card-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.pf-chat-order-card-title h3{font-size:13px}.pf-chat-order-card-title span{padding:5px 8px;border-radius:20px;background:#f3f5f7;color:#61707e;font-size:10px;white-space:nowrap}
+.pf-chat-order-list-card h4{margin:10px 0 6px!important;font-size:13px}.pf-chat-order-list-card>small{color:#71808d;font-size:10px}.pf-chat-order-list-card>p{margin:10px 0!important;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.pf-chat-order-overlay{padding:12px}.pf-chat-order-dialog{max-height:88dvh;border-radius:15px}.pf-chat-order-dialog-head{padding:14px}.pf-chat-order-card-list{padding:12px}.pf-chat-order-list-card{padding:13px}}
