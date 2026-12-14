@@ -69,22 +69,20 @@ export function TowingApp({user,demo=false}:any){
  return <div className={'tow-app-theme'+(dark?' tow-theme-dark':'')}>
   <main>
    {page==='orders'?<TowDriverPanel user={user} demo={demo} dark={dark} onOpenMenu={()=>setMenu(true)} mapPanel={mapPanel} setMapPanel={setMapPanel}/>
-    :<>
+    :page==='support'?<SupportChat uid={user.id} driver onOpenMenu={()=>setMenu(true)}/>:<>
      <header className="tow-page-header">
       <div className="breadcrumb">
        <button className="tow-page-menu-button" type="button" aria-label="მენიუს გახსნა" onClick={()=>setMenu(true)}><Menu size={20}/></button>
-       <span>ევაკუატორი</span><b>{page==='profile'?'ჩემი პროფილი':'მხარდაჭერა'}</b>
+       <span>ევაკუატორი</span><b>ჩემი პროფილი</b>
       </div>
      </header>
      <div className="content">
-      {page==='profile'?<>
        <ProfileEditor uid={user.id} name={user.name} city={user.city} demo={demo} accountType="driver"/>
        <section className="panel">
         <h2>მძღოლის პროფილის წაშლა</h2>
         <p>ეს წაშლის ევაკუატორის პროფილსა და მასთან დაკავშირებულ გამოძახებებს. ანგარიშში შესვლა დარჩება.</p>
         <DeleteControl targetType="driver" targetId={user.id} label="ევაკუატორის პროფილი" disabled={demo}/>
        </section>
-      </>:<SupportChat uid={user.id} driver/>}
      </div>
     </>}
   </main>
