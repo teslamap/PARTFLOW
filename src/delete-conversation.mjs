@@ -47,7 +47,7 @@ export async function deleteTowDriver(db,id){
  });
 }
 
-async function acquireDeletion(db,root,job){
+export async function acquireDeletion(db,root,job){
  return runTransaction(db,async tx=>{
   const pending=await tx.get(job);
   if(pending.exists()){
@@ -74,20 +74,28 @@ async function deleteRecord(db,type,id){
   query(collection(db,'pf_'+name),where('requestId','==',id),limit(75))):support?[query(collection(root,'messages'),limit(75))]:
   ['messages','chat_activity','chat_admins','confirmations'].map(name=>query(collection(db,'pf_'+name),where('offerId','==',id),limit(75)));
  for(const source of sources){
-  for(;;){
+  if(!await drainDeletionSource(db,source,job,lock))return;
+ }
+ await finishDeletion(db,job,lock,support||towing?[root]:[]);
+}
+
+export async function drainDeletionSource(db,source,job,lock){
+ for(;;){
    const page=await getDocsFromServer(source);
-   if(page.empty)break;
+   if(page.empty)return true;
    const active=await runTransaction(db,async tx=>{
     if((await tx.get(job)).data()?.token!==lock)return false;
     page.docs.forEach(message=>tx.delete(message.ref));
     return true;
    });
-   if(!active)return;
-  }
+   if(!active)return false;
  }
+}
+
+export async function finishDeletion(db,job,lock,roots=[]){
  await runTransaction(db,async tx=>{
   if((await tx.get(job)).data()?.token!==lock)return;
-  if(support||towing)tx.delete(root);
+  roots.forEach(root=>tx.delete(root));
   tx.delete(job);
  });
 }

@@ -49,7 +49,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function cityPrivacy(){return exists(/databases/$(database)/documents/pf_settings/cityVisibility) && get(/databases/$(database)/documents/pf_settings/cityVisibility).data.get('enabled',false)==true;}
     function audienceRead(d){return !cityPrivacy() || d.get('audience','city')=='national' || d.city==get(/databases/$(database)/documents/pf_shops/$(request.auth.uid)).data.city;}
     function requestRead(d,id){return signed() && (admin() || d.ownerId==request.auth.uid || (d.status in ['open','closed'] && shopMatch(d) && audienceRead(d)) || exists(/databases/$(database)/documents/pf_offers/$(id+'_'+request.auth.uid)));}
-    function selectedOffer(d,id){let o=get(/databases/$(database)/documents/pf_offers/$(d.acceptedOfferId)).data;return o.requestId==id && o.ownerId==request.auth.uid && getAfter(/databases/$(database)/documents/pf_confirmations/$(d.acceptedOfferId)).data.status=='accepted' && getAfter(/databases/$(database)/documents/pf_orders/$(id)).data.offerId==d.acceptedOfferId;}
+    function selectedOffer(d,id){let o=get(/databases/$(database)/documents/pf_offers/$(d.acceptedOfferId)).data;return !offerDeletionPending(d.acceptedOfferId) && !shopIdentityDeletionPending(o.shopId) && o.requestId==id && o.ownerId==request.auth.uid && getAfter(/databases/$(database)/documents/pf_confirmations/$(d.acceptedOfferId)).data.status=='accepted' && getAfter(/databases/$(database)/documents/pf_orders/$(id)).data.offerId==d.acceptedOfferId;}
     function validOffer(d){return d.keys().hasAll(['requestId','ownerId','shopId','shopName','price','condition','delivery','note','status','createdAt']) && d.keys().hasOnly(['requestId','ownerId','shopId','shopName','price','serviceAvailable','servicePrice','condition','delivery','note','status','createdAt','validDays','renewedAt','warranty']) && (!d.keys().hasAny(['validDays'])||(d.validDays is int&&d.validDays in [1,3,7,14,30])) && (!d.keys().hasAny(['renewedAt'])||(d.renewedAt is timestamp && d.keys().hasAny(['validDays']))) && (!d.keys().hasAny(['warranty'])||(d.warranty is string&&d.warranty.size()<=120)) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.shopName,100) && d.price is number && d.price>0 && d.price<=1000000 && (!d.keys().hasAny(['serviceAvailable','servicePrice']) || (d.keys().hasAll(['serviceAvailable','servicePrice']) && d.serviceAvailable is bool && d.servicePrice is number && d.servicePrice>=0 && d.servicePrice<=1000000 && (d.serviceAvailable || d.servicePrice==0))) && d.condition in ['ახალი','მეორადი'] && text(d.delivery,120) && text(d.note,1000) && d.status=='pending' && d.createdAt is timestamp;}
     function validCategory(d){return d.keys().hasAll(['name','createdAt']) && d.keys().hasOnly(['name','createdAt']) && text(d.name,80) && d.createdAt is timestamp;}
     match /pf_contacts/{uid} {
@@ -86,9 +86,10 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     }
     match /pf_shops/{uid} {
       function readableShop(){return ((resource.data.status=='approved' && serviceBusiness(resource.data)) || (signed() && (uid==request.auth.uid||resource.data.ownerId==request.auth.uid||resource.data.status=='approved'||admin())));}
-      allow get: if resource==null ? (signed() && request.auth.uid==uid && !shopIdentityDeletionPending(uid)) : (readableShop() && !businessDeletionPending(uid,resource.data.ownerId));
+      allow get: if superadmin() || (resource==null ? (signed() && request.auth.uid==uid && !shopIdentityDeletionPending(uid)) : (readableShop() && !businessDeletionPending(uid,resource.data.ownerId)));
       // Collection queries cannot resolve per-document job paths. Pending shops are suspended by the worker.
       allow list: if readableShop();
+      allow delete: if superadmin() && adminDeletionPending('shop',uid);
       allow create: if signed()&&!businessDeletionPending(uid,request.resource.data.get('ownerId',''))&&validShop(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&uid==request.auth.uid&&!serviceBusiness(request.resource.data)&&!request.resource.data.keys().hasAny(['parentShopId'])&&request.resource.data.status=='pending'&&!request.resource.data.keys().hasAny(['reviewReason','reviewedBy','reviewedAt'])&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
       allow update: if !businessDeletionPending(uid,resource.data.get('ownerId',''))&&validShop(request.resource.data)
         && request.resource.data.ownerId==resource.data.ownerId
@@ -125,13 +126,13 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function validServiceOrder(uid,d){return d.keys().hasAll(['businessId','customerId','description','status','createdAt','updatedAt']) && d.keys().hasOnly(['businessId','customerId','description','status','createdAt','updatedAt']) && d.businessId==uid && text(d.businessId,128) && text(d.customerId,128) && text(d.description,2000) && d.status in ['pending','accepted','completed','cancelled'] && d.createdAt is timestamp && d.updatedAt==request.time;}
     match /pf_shops/{uid}/serviceOrders/{id} {
       allow get: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid) || resource.data.customerId==request.auth.uid);
-      allow list: if signed() && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid));
+      allow list: if superadmin() || signed() && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid));
       allow create: if false; // Only existing service orders may be completed or cancelled.
       allow update: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && validServiceOrder(uid,request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && ((resource.data.status in ['pending','accepted'] && request.resource.data.status=='cancelled' && (resource.data.customerId==request.auth.uid || serviceOwner(uid) || superadmin()))
           || ((superadmin() || (serviceOwner(uid) && servicePublic(uid))) && ((resource.data.status=='pending' && request.resource.data.status=='accepted') || (resource.data.status=='accepted' && request.resource.data.status=='completed'))));
-      allow delete: if false;
+      allow delete: if superadmin();
     }
     // Customer collection-group history remains available after suspension.
     match /{parent=**}/serviceOrders/{id} {
@@ -153,22 +154,26 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function twoDigits(n){return n<10?'0'+string(n):string(n);}
     function validServiceClosure(uid,id,d){return d.keys().hasAll(['date','day','staffId','active','createdAt','updatedAt']) && d.keys().hasOnly(['date','day','staffId','active','createdAt','updatedAt']) && d.day is timestamp && d.day==timestamp.date(d.day.year(),d.day.month(),d.day.day()) && d.day.year()>=2020 && d.day.year()<=2100 && d.date is string && d.date.size()==10 && d.date==string(d.day.year())+'-'+twoDigits(d.day.month())+'-'+twoDigits(d.day.day()) && d.staffId is string && d.staffId.size()<=128 && (d.staffId==''||exists(/databases/$(database)/documents/pf_shops/$(uid)/staff/$(d.staffId))) && id==d.date+'_'+(d.staffId==''?'all':'staff_'+d.staffId) && d.active is bool && setupTimes(d);}
     match /pf_shops/{uid}/catalog/{id} {
-      allow read: if serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
+      allow delete: if superadmin() && shopIdentityDeletionPending(uid);
+      allow read: if (superadmin() && shopIdentityDeletionPending(uid)) || serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
       allow create: if serviceOwner(uid) && packageActive(uid) && validServiceItem(request.resource.data) && request.resource.data.createdAt==request.time;
       allow update: if serviceOwner(uid) && validServiceItem(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt;
     }
     match /pf_shops/{uid}/staff/{id} {
-      allow read: if serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
+      allow delete: if superadmin() && shopIdentityDeletionPending(uid);
+      allow read: if (superadmin() && shopIdentityDeletionPending(uid)) || serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
       allow create: if staffOwner(uid) && packageActive(uid) && validServiceStaff(uid,request.resource.data) && request.resource.data.createdAt==request.time;
       allow update: if staffOwner(uid) && validServiceStaff(uid,request.resource.data) && request.resource.data.createdAt==resource.data.createdAt;
     }
     match /pf_shops/{uid}/hours/{id} {
-      allow read: if id=='weekly' && (serviceInspect(uid) || servicePublic(uid));
+      allow delete: if superadmin() && shopIdentityDeletionPending(uid);
+      allow read: if (superadmin() && shopIdentityDeletionPending(uid)) || id=='weekly' && (serviceInspect(uid) || servicePublic(uid));
       allow create: if id=='weekly' && serviceOwner(uid) && validServiceHours(request.resource.data) && request.resource.data.createdAt==request.time;
       allow update: if id=='weekly' && serviceOwner(uid) && validServiceHours(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt;
     }
     match /pf_shops/{uid}/closures/{id} {
-      allow read: if serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
+      allow delete: if superadmin() && shopIdentityDeletionPending(uid);
+      allow read: if (superadmin() && shopIdentityDeletionPending(uid)) || serviceInspect(uid) || (servicePublic(uid) && resource.data.active==true);
       allow create: if serviceOwner(uid) && validServiceClosure(uid,id,request.resource.data) && request.resource.data.createdAt==request.time;
       allow update: if serviceOwner(uid) && validServiceClosure(uid,id,request.resource.data) && request.resource.data.createdAt==resource.data.createdAt && request.resource.data.date==resource.data.date && request.resource.data.staffId==resource.data.staffId;
     }
@@ -179,14 +184,21 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow create: if !deleting(id)&&signed()&&validRequest(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&request.resource.data.status=='open'&&request.resource.data.previousStatus=='open'&&request.resource.data.acceptedOfferId==null&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['expandedAt'])&&(!cityPrivacy()||request.resource.data.keys().hasAny(['audience']))&&(!request.resource.data.keys().hasAny(['audience'])||request.resource.data.audience==(request.resource.data.get('searchScope','legacy')=='city'?'city':'national'));
       allow update: if !deleting(id) && validRequest(request.resource.data) && ((signed()&&resource.data.ownerId==request.auth.uid&&resource.data.status=='open'&&resource.data.acceptedOfferId==null&&request.resource.data.status=='open'&&resource.data.get('searchScope','legacy')=='city'&&!resource.data.keys().hasAny(['expandedAt'])&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expandedAt','audience'])&&request.resource.data.expandedAt==request.time&&((!cityPrivacy()&&!resource.data.keys().hasAny(['audience'])&&!request.resource.data.keys().hasAny(['audience']))||request.resource.data.get('audience','city')=='national')) || (signed()&&resource.data.ownerId==request.auth.uid&&resource.data.status=='open'&&request.resource.data.status=='closed'&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','acceptedOfferId'])&&(request.resource.data.acceptedOfferId==null||selectedOffer(request.resource.data,id))) || (admin()&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','previousStatus'])&&((request.resource.data.status=='hidden'&&resource.data.status!='hidden'&&request.resource.data.previousStatus==resource.data.status)||(resource.data.status=='hidden'&&request.resource.data.status==resource.data.previousStatus&&request.resource.data.previousStatus==resource.data.previousStatus))));
     }
+    function acceptedOfferReference(requestId,offerId){
+      let r=/databases/$(database)/documents/pf_requests/$(requestId);
+      let o=/databases/$(database)/documents/pf_orders/$(requestId);
+      return (exists(r) && get(r).data.get('acceptedOfferId',null)==offerId)
+        || (exists(o) && get(o).data.get('offerId',null)==offerId);
+    }
     function quoteActive(d){return !d.keys().hasAny(['validDays']) || request.time < d.get('renewedAt',d.createdAt)+duration.value(d.validDays,'d');}
     function offerActive(id){return quoteActive(get(/databases/$(database)/documents/pf_offers/$(id)).data);}
     function blockedPair(a,b){return exists(/databases/$(database)/documents/pf_blocks/$(a)/targets/$(b))||exists(/databases/$(database)/documents/pf_blocks/$(b)/targets/$(a));}
     match /pf_offers/{id} {
-      allow read: if flag('offers','ON') && signed() && (admin()||resource.data.ownerId==request.auth.uid||(resource.data.shopId==request.auth.uid&&!shopIdentityDeletionPending(request.auth.uid)));
-      allow create: if flag('offers','ON')&&!exists(/databases/$(database)/documents/pf_deletions/$(request.resource.data.requestId))&&signed()&&validOffer(request.resource.data)&&!request.resource.data.keys().hasAny(['renewedAt'])&&!blockedPair(request.auth.uid,request.resource.data.ownerId)&&id==request.resource.data.requestId+'_'+request.auth.uid&&request.resource.data.shopId==request.auth.uid&&request.resource.data.createdAt==request.time&&get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data.status=='open'&&get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data.ownerId==request.resource.data.ownerId&&request.resource.data.ownerId!=request.auth.uid&&searchCity(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&audienceRead(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&approvedShopMatches(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&request.resource.data.shopName==get(/databases/$(database)/documents/pf_shops/$(request.auth.uid)).data.name;
+      allow read: if superadmin() || flag('offers','ON') && signed() && (admin()||resource.data.ownerId==request.auth.uid||(resource.data.shopId==request.auth.uid&&!shopIdentityDeletionPending(request.auth.uid)));
+      allow create: if !offerDeletionPending(id) && flag('offers','ON')&&!exists(/databases/$(database)/documents/pf_deletions/$(request.resource.data.requestId))&&signed()&&validOffer(request.resource.data)&&!request.resource.data.keys().hasAny(['renewedAt'])&&!blockedPair(request.auth.uid,request.resource.data.ownerId)&&id==request.resource.data.requestId+'_'+request.auth.uid&&request.resource.data.shopId==request.auth.uid&&request.resource.data.createdAt==request.time&&get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data.status=='open'&&get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data.ownerId==request.resource.data.ownerId&&request.resource.data.ownerId!=request.auth.uid&&searchCity(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&audienceRead(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&approvedShopMatches(get(/databases/$(database)/documents/pf_requests/$(request.resource.data.requestId)).data)&&request.resource.data.shopName==get(/databases/$(database)/documents/pf_shops/$(request.auth.uid)).data.name;
       allow update: if flag('offers','ON')&&!offerDeletionPending(id)&&signed()&&resource.data.shopId==request.auth.uid&&!exists(/databases/$(database)/documents/pf_deletions/$(resource.data.requestId))&&!quoteActive(resource.data)&&validOffer(request.resource.data)&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['validDays','renewedAt'])&&request.resource.data.validDays in [1,3,7,14,30]&&request.resource.data.renewedAt==request.time&&get(/databases/$(database)/documents/pf_requests/$(resource.data.requestId)).data.status=='open'&&get(/databases/$(database)/documents/pf_shops/$(request.auth.uid)).data.status=='approved'&&!blockedPair(resource.data.shopId,resource.data.ownerId);
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if deletingBySuperadmin(resource.data.requestId) ||
+        (superadmin() && offerDeletionPending(id) && !acceptedOfferReference(resource.data.requestId,id));
     }
     match /pf_categories/{id} {
       allow read: if signed();
@@ -198,12 +210,12 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function archiveScope(panel,type,id){
 
       return (type=='requests' && !deleting(id) && ((panel in ['superadmin'] && admin()) || (panel in ['customer','mobile-customer'] && get(/databases/$(database)/documents/pf_requests/$(id)).data.ownerId==request.auth.uid) || (panel=='shop' && requestRead(get(/databases/$(database)/documents/pf_requests/$(id)).data,id))))
-        || (type=='offers' && !deleting(get(/databases/$(database)/documents/pf_offers/$(id)).data.requestId) && ((panel in ['superadmin'] && admin()) || (panel in ['customer','mobile-customer'] && get(/databases/$(database)/documents/pf_offers/$(id)).data.ownerId==request.auth.uid) || (panel=='shop' && get(/databases/$(database)/documents/pf_offers/$(id)).data.shopId==request.auth.uid)))
-        || (type=='shops' && ((panel in ['superadmin'] && admin()) || (panel=='shop' && id==request.auth.uid && exists(/databases/$(database)/documents/pf_shops/$(id)))))
+        || (type=='offers' && !offerDeletionPending(id) && !deleting(get(/databases/$(database)/documents/pf_offers/$(id)).data.requestId) && ((panel in ['superadmin'] && admin()) || (panel in ['customer','mobile-customer'] && get(/databases/$(database)/documents/pf_offers/$(id)).data.ownerId==request.auth.uid) || (panel=='shop' && get(/databases/$(database)/documents/pf_offers/$(id)).data.shopId==request.auth.uid)))
+        || (type=='shops' && !shopIdentityDeletionPending(id) && ((panel in ['superadmin'] && admin()) || (panel=='shop' && id==request.auth.uid && exists(/databases/$(database)/documents/pf_shops/$(id)))))
         || (type=='members' && panel=='superadmin' && superadmin() && exists(/databases/$(database)/documents/pf_members/$(id)))
         || (type=='categories' && panel=='superadmin' && superadmin());
     }
-    function deletableArchive(d){return (d.type=='requests' && deletingBySuperadmin(d.targetId)) || (d.type=='offers' && deletingBySuperadmin(get(/databases/$(database)/documents/pf_offers/$(d.targetId)).data.requestId));}
+    function deletableArchive(d){return (superadmin() && ((d.type=='offers' && offerDeletionPending(d.targetId)) || (d.type=='shops' && shopIdentityDeletionPending(d.targetId)))) || (d.type=='requests' && deletingBySuperadmin(d.targetId)) || (d.type=='offers' && deletingBySuperadmin(get(/databases/$(database)/documents/pf_offers/$(d.targetId)).data.requestId));}
     match /pf_archives/{uid}/panels/{panel}/items/{id} {
       allow read: if signed() && (request.auth.uid==uid || deletableArchive(resource.data));
       allow delete: if signed() && (request.auth.uid==uid || deletableArchive(resource.data));
@@ -257,7 +269,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     // Chat summaries, negotiated confirmations and visible administrator participation.
     // Existing messages without kind remain ordinary participant messages.
     function offerAccess(id){return signed() && (admin()||participant(get(/databases/$(database)/documents/pf_offers/$(id)).data));}
-    function chatOpen(d){let r=get(/databases/$(database)/documents/pf_requests/$(d.requestId)).data;return !deleting(d.requestId) && !chatDeletionPending(d.offerId) && !offerDeletionPending(d.offerId) && r.status!='hidden' && (r.status=='open'||r.acceptedOfferId==d.offerId);}
+    function chatOpen(d){let r=get(/databases/$(database)/documents/pf_requests/$(d.requestId)).data;return !deleting(d.requestId) && !chatDeletionPending(d.offerId) && !offerDeletionPending(d.offerId) && !shopIdentityDeletionPending(d.shopId) && r.status!='hidden' && (r.status=='open'||r.acceptedOfferId==d.offerId);}
     function offerFields(d){let o=get(/databases/$(database)/documents/pf_offers/$(d.offerId)).data;return d.requestId==o.requestId && d.ownerId==o.ownerId && d.shopId==o.shopId;}
     function validMessage(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','senderId','recipientId','text','createdAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','senderId','recipientId','text','createdAt','kind','senderName','recipientIds']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.senderId,128) && text(d.recipientId,128) && text(d.text,2000) && d.createdAt==request.time && ((!d.keys().hasAny(['kind','senderName','recipientIds']))||(d.kind in ['admin','admin_join']&&text(d.senderName,100)&&d.recipientIds is list&&d.recipientIds.size()==2&&d.recipientIds[0]==d.ownerId&&d.recipientIds[1]==d.shopId));}
     function messageOffer(d,id){
@@ -270,7 +282,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     match /pf_messages/{id} {
       allow read: if superadmin() || flag('chat','ON') && signed() && (admin() || participant(resource.data) || (resource.data.recipientId==request.auth.uid&&!(resource.data.shopId==request.auth.uid&&shopIdentityDeletionPending(request.auth.uid))));
       allow create: if flag('chat','ON') && signed() && validMessage(request.resource.data) && chatOpen(request.resource.data) && messageOffer(request.resource.data,id) && getAfter(/databases/$(database)/documents/pf_chat_activity/$(request.resource.data.offerId)).data.lastMessageId==id;
-      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
+      allow delete: if (superadmin() && offerDeletionPending(resource.data.offerId)) || deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validActivity(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','createdAt','updatedAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','createdAt','updatedAt']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.lastMessageId,128) && text(d.lastSenderId,128) && text(d.lastText,2000) && d.lastKind in ['message','admin','admin_join'] && d.customerReplied is bool && d.shopReplied is bool && d.version is int && d.version>0 && d.version<1000000000 && d.createdAt is timestamp && d.updatedAt==request.time;}
     function activityMessage(d,previous){
@@ -279,17 +291,17 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     }
     match /pf_chat_activity/{id} {
       allow get: if offerAccess(id);
-      allow list: if flag('chat','ON') && signed() && (admin()||participant(resource.data));
+      allow list: if superadmin() || flag('chat','ON') && signed() && participant(resource.data);
       allow create: if flag('chat','ON') && signed() && validActivity(request.resource.data) && id==request.resource.data.offerId && offerFields(request.resource.data) && chatOpen(request.resource.data) && request.resource.data.version==1 && request.resource.data.createdAt==request.time && activityMessage(request.resource.data,{});
       allow update: if flag('chat','ON') && signed() && validActivity(request.resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','updatedAt']) && request.resource.data.version==resource.data.version+1 && chatOpen(resource.data) && activityMessage(request.resource.data,resource.data);
-      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
+      allow delete: if (superadmin() && offerDeletionPending(resource.data.offerId)) || deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validParticipation(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','adminId','adminName','messageId','createdAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','adminId','adminName','messageId','createdAt']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.adminId,128) && text(d.adminName,100) && text(d.messageId,128) && d.createdAt==request.time;}
     match /pf_chat_admins/{id} {
       allow get: if signed() && (admin()||participant(resource.data));
       allow list: if signed() && (admin()||participant(resource.data));
       allow create: if admin() && validParticipation(request.resource.data) && id==request.resource.data.offerId+'_'+request.auth.uid && request.resource.data.adminId==request.auth.uid && request.resource.data.adminName==get(/databases/$(database)/documents/pf_members/$(request.auth.uid)).data.name && offerFields(request.resource.data) && chatOpen(request.resource.data) && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.kind=='admin_join' && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.senderId==request.auth.uid && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.offerId==request.resource.data.offerId && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.createdAt==request.time && !exists(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId));
-      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
+      allow delete: if (superadmin() && offerDeletionPending(resource.data.offerId)) || deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validConfirmation(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','price','condition','delivery','note','status','version','createdAt','updatedAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','price','serviceAvailable','servicePrice','condition','delivery','note','status','version','createdAt','updatedAt','customerMessageId','shopMessageId']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && d.price is number && d.price>0 && d.price<=1000000 && (!d.keys().hasAny(['serviceAvailable','servicePrice']) || (d.keys().hasAll(['serviceAvailable','servicePrice']) && d.serviceAvailable is bool && d.servicePrice is number && d.servicePrice>=0 && d.servicePrice<=1000000 && (d.serviceAvailable || d.servicePrice==0))) && d.condition in ['ახალი','მეორადი'] && text(d.delivery,120) && text(d.note,1000) && d.status in ['pending','accepted','declined','withdrawn'] && d.version is int && d.version>0 && d.version<1000000 && d.createdAt is timestamp && d.updatedAt==request.time && ((!d.keys().hasAny(['customerMessageId','shopMessageId']))||(text(d.customerMessageId,128)&&text(d.shopMessageId,128)));}
     function legacyConversation(d){let c=get(/databases/$(database)/documents/pf_messages/$(d.customerMessageId)).data;let s=get(/databases/$(database)/documents/pf_messages/$(d.shopMessageId)).data;return c.offerId==d.offerId&&s.offerId==d.offerId&&c.senderId==d.ownerId&&s.senderId==d.shopId&&c.get('kind','message')=='message'&&s.get('kind','message')=='message';}
@@ -300,7 +312,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow list: if signed() && (admin()||participant(resource.data));
       allow create: if validConfirmation(request.resource.data) && id==request.resource.data.offerId && request.resource.data.version==1 && request.resource.data.createdAt==request.time && confirmationStart(request.resource.data);
       allow update: if validConfirmation(request.resource.data) && (confirmationAnswer(resource.data,request.resource.data)||(resource.data.status in ['declined','withdrawn'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['price','serviceAvailable','servicePrice','condition','delivery','note','status','version','updatedAt','customerMessageId','shopMessageId']) && request.resource.data.version==resource.data.version+1 && confirmationStart(request.resource.data)));
-      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
+      allow delete: if (superadmin() && offerDeletionPending(resource.data.offerId)) || deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     match /pf_chat_reads/{uid}/threads/{offerId} {
       allow read,delete: if isOwner(uid);
@@ -333,12 +345,12 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow update,delete: if false;
     }
     match /pf_admin_deletion_jobs/{id} {
-      allow get: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+');
-      allow create: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+')
+      allow get: if superadmin() && id.matches('(support|chat|towRequest|driver|shop|offer)_.+');
+      allow create: if superadmin() && id.matches('(support|chat|towRequest|driver|shop|offer)_.+')
         && request.resource.data.keys().hasOnly(['status','token','createdAt'])
         && request.resource.data.status=='pending' && text(request.resource.data.token,36)
         && request.resource.data.createdAt==request.time;
-      allow delete: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+') && resource.data.status=='pending';
+      allow delete: if superadmin() && id.matches('(support|chat|towRequest|driver|shop|offer)_.+') && resource.data.status=='pending';
     }
     match /pf_deletions/{id} {
       allow read: if superadmin();
@@ -379,16 +391,25 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
         && request.resource.data.driverPhone==null && request.resource.data.updatedAt==request.time;
       allow delete: if superadmin() && towRequestDeletionPending(id);
     }
+    match /{legacyCollection}/{id} {
+      allow list: if superadmin() && legacyCollection in ['pf_package_audit','pf_referral_scans','pf_service_orders','pf_service_requests','pf_service_staff','pf_shop_services','pf_service_catalog'];
+      allow delete: if superadmin() && legacyCollection in ['pf_package_audit','pf_referral_scans','pf_service_orders','pf_service_requests','pf_service_staff','pf_shop_services','pf_service_catalog']
+        && ((resource.data.get('shopId',null) is string && shopIdentityDeletionPending(resource.data.shopId))
+          || (resource.data.get('businessId',null) is string && shopIdentityDeletionPending(resource.data.businessId))
+          || (resource.data.get('serviceId',null) is string && shopIdentityDeletionPending(resource.data.serviceId)));
+    }
     // Legacy towing records and delivery receipts are removed only for a locked request.
     match /{collectionName}/{id} {
       allow list: if superadmin() && collectionName in ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries'];
+      allow delete: if superadmin() && collectionName in ['pf_inbox','pf_push_deliveries']
+        && resource.data.get('offerId',null) is string && offerDeletionPending(resource.data.offerId);
       allow delete: if superadmin() && collectionName in ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries']
         && resource.data.get('requestId',null) is string
         && towRequestDeletionPending(resource.data.requestId);
     }
     match /pf_support_threads/{threadId} {
       function supportAccess(){return signed() && (superadmin() || resource.data.ownerId==request.auth.uid);}
-      function supportTarget(d){return (d.kind=='customer' && threadId==d.ownerId && exists(/databases/$(database)/documents/pf_members/$(d.ownerId))) || (d.kind=='shop' && threadId=='shop_'+d.ownerId && exists(/databases/$(database)/documents/pf_shops/$(d.ownerId))) || (d.kind=='driver' && threadId=='driver_'+d.ownerId && !driverDeletionPending(d.ownerId) && exists(/databases/$(database)/documents/pf_tow_drivers/$(d.ownerId)));}
+      function supportTarget(d){return (d.kind=='customer' && threadId==d.ownerId && exists(/databases/$(database)/documents/pf_members/$(d.ownerId))) || (d.kind=='shop' && threadId=='shop_'+d.ownerId && !shopIdentityDeletionPending(d.ownerId) && exists(/databases/$(database)/documents/pf_shops/$(d.ownerId))) || (d.kind=='driver' && threadId=='driver_'+d.ownerId && !driverDeletionPending(d.ownerId) && exists(/databases/$(database)/documents/pf_tow_drivers/$(d.ownerId)));}
       allow get: if signed() && (superadmin() || threadId==request.auth.uid || threadId=='shop_'+request.auth.uid || threadId=='driver_'+request.auth.uid);
       allow list: if supportAccess();
       allow create: if !supportDeletionPending(threadId) && signed() && (superadmin() || request.resource.data.ownerId==request.auth.uid) && request.resource.data.keys().hasOnly(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.keys().hasAll(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.ownerId is string && request.resource.data.kind in ['customer','shop','driver'] && supportTarget(request.resource.data) && request.resource.data.status=='open' && request.resource.data.session==1 && request.resource.data.createdAt==request.time && request.resource.data.updatedAt==request.time;
@@ -408,27 +429,27 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow delete: if isOwner(uid)||superadmin();
     }
     match /pf_watchlists/{uid}/requests/{id} {
-      allow read: if isOwner(uid);
+      allow read: if isOwner(uid) || (superadmin() && shopIdentityDeletionPending(uid));
       allow create: if isOwner(uid)&&!deleting(id)&&request.resource.data.keys().hasOnly(['createdAt'])&&request.resource.data.createdAt==request.time&&get(/databases/$(database)/documents/pf_requests/$(id)).data.status=='open'&&shopMatch(get(/databases/$(database)/documents/pf_requests/$(id)).data)&&requestRead(get(/databases/$(database)/documents/pf_requests/$(id)).data,id);
-      allow delete: if isOwner(uid)||deletingBySuperadmin(id);
+      allow delete: if (superadmin() && shopIdentityDeletionPending(uid)) || isOwner(uid)||deletingBySuperadmin(id);
     }
     match /pf_shop_reviews/{id} {
       allow get: if signed()&&(admin()||(resource!=null&&resource.data.visible==true)||get(/databases/$(database)/documents/pf_orders/$(id)).data.ownerId==request.auth.uid);
       allow list: if signed()&&(admin()||resource.data.visible==true);
       allow create: if signed()&&!deleting(id)&&request.resource.data.keys().hasOnly(['shopId','rating','comment','visible','createdAt'])&&request.resource.data.rating is int&&request.resource.data.rating>=1&&request.resource.data.rating<=5&&request.resource.data.comment is string&&request.resource.data.comment.size()<=500&&request.resource.data.visible==true&&request.resource.data.createdAt==request.time&&get(/databases/$(database)/documents/pf_orders/$(id)).data.status=='completed'&&get(/databases/$(database)/documents/pf_orders/$(id)).data.dispute!='open'&&get(/databases/$(database)/documents/pf_orders/$(id)).data.ownerId==request.auth.uid&&get(/databases/$(database)/documents/pf_orders/$(id)).data.shopId==request.resource.data.shopId;
       allow update: if superadmin()&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visible'])&&request.resource.data.visible is bool;
-      allow delete: if deletingBySuperadmin(id);
+      allow delete: if deletingBySuperadmin(id) || (superadmin() && shopIdentityDeletionPending(resource.data.shopId));
     }
-    match /pf_shop_metrics/{uid} {allow read: if signed()&&!shopIdentityDeletionPending(uid);allow write: if false;}
+    match /pf_shop_metrics/{uid} {allow read: if signed()&&!shopIdentityDeletionPending(uid);allow delete: if superadmin() && shopIdentityDeletionPending(uid);}
     function validMarketReport(d,id){
       let o=get(/databases/$(database)/documents/pf_offers/$(d.offerId)).data;
-      return d.keys().hasOnly(['authorId','subjectUid','offerId','requestId','reason','details','status','createdAt'])&&d.authorId==request.auth.uid&&id==d.authorId+'_'+d.offerId&&participant(o)&&d.subjectUid==(o.ownerId==d.authorId?o.shopId:o.ownerId)&&d.requestId==o.requestId&&!deleting(d.requestId)&&d.reason in ['misleading','abuse','fraud','other']&&text(d.details,1000)&&d.status=='pending'&&d.createdAt==request.time;
+      return d.keys().hasOnly(['authorId','subjectUid','offerId','requestId','reason','details','status','createdAt'])&&d.authorId==request.auth.uid&&id==d.authorId+'_'+d.offerId&&participant(o)&&d.subjectUid==(o.ownerId==d.authorId?o.shopId:o.ownerId)&&d.requestId==o.requestId&&!deleting(d.requestId)&&!offerDeletionPending(d.offerId)&&d.reason in ['misleading','abuse','fraud','other']&&text(d.details,1000)&&d.status=='pending'&&d.createdAt==request.time;
     }
     match /pf_market_reports/{id} {
       allow read: if signed()&&(superadmin()||resource.data.authorId==request.auth.uid);
       allow create: if signed()&&validMarketReport(request.resource.data,id);
       allow update: if superadmin()&&request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolution','reviewedAt','reviewedBy'])&&resource.data.status=='pending'&&request.resource.data.status in ['resolved','dismissed']&&text(request.resource.data.resolution,1000)&&request.resource.data.reviewedAt==request.time&&request.resource.data.reviewedBy==request.auth.uid;
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if (superadmin() && offerDeletionPending(resource.data.offerId)) || deletingBySuperadmin(resource.data.requestId);
     }
     match /{document=**} {allow read,write: if false;}
   }

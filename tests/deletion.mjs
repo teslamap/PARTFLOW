@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,setDoc,getDoc,getDocs,collection,query,where,deleteDoc,updateDoc,Timestamp,serverTimestamp,writeBatch} from 'firebase/firestore';
+import {deleteShopOffer,deleteShopProfile} from '../src/delete-shop.mjs';
 import {deleteConversation} from '../src/delete-conversation.mjs';
 import {deleteRequestFully} from '../src/delete-request.mjs';
 import {sendMessage,changeOrder} from '../src/commerce.mjs';
@@ -50,6 +51,25 @@ try{
  assert.equal((await getDoc(doc(sa,'pf_messages','keep_chat'))).exists(),false);
  assert.equal((await getDoc(doc(sa,'pf_offers','keep_shop'))).exists(),true);
  assert.equal((await getDoc(doc(sa,'pf_messages','m0'))).exists(),true);
+ await assert.rejects(deleteShopOffer(sa,'r_shop'),/შეკვეთას უკავშირდება/);
+ await assert.rejects(deleteShopProfile(sa,'shop'),/შეკვეთასთან/);
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  await setDoc(doc(d,'pf_shops','remove_shop'),{ownerId:'remove_shop',name:'Remove shop',city:'ბათუმი',status:'approved',createdAt:now});
+  await setDoc(doc(d,'pf_offers','remove_offer'),{requestId:'keep',ownerId:'buyer',shopId:'remove_shop',createdAt:now});
+  await setDoc(doc(d,'pf_messages','remove_shop_message'),{requestId:'keep',offerId:'remove_offer',ownerId:'buyer',shopId:'remove_shop',createdAt:now});
+  await setDoc(doc(d,'pf_archives','buyer','panels','customer','items','offers_remove_offer'),{type:'offers',targetId:'remove_offer',label:'Remove offer',createdAt:now});
+  await setDoc(doc(d,'pf_archives','sa','panels','superadmin','items','shops_remove_shop'),{type:'shops',targetId:'remove_shop',label:'Remove shop',createdAt:now});
+  await setDoc(doc(d,'pf_shops','remove_shop','catalog','item'),{name:'Legacy entry'});
+ });
+ await assertFails(deleteShopProfile(shop,'remove_shop'));
+ await assertSucceeds(deleteShopProfile(sa,'remove_shop'));
+ await assertSucceeds(deleteShopProfile(sa,'remove_shop'));
+ assert.equal((await getDoc(doc(sa,'pf_shops','remove_shop'))).exists(),false);
+ assert.equal((await getDoc(doc(sa,'pf_offers','remove_offer'))).exists(),false);
+ assert.equal((await getDoc(doc(sa,'pf_messages','remove_shop_message'))).exists(),false);
+ assert.equal((await getDoc(doc(sa,'pf_requests','keep'))).exists(),true);
+ assert.equal((await getDoc(doc(sa,'pf_offers','keep_shop'))).exists(),true);
  for(const d of [sa,admin,buyer,shop,anon])await assertFails(deleteDoc(doc(d,'pf_requests','r'))); // lock required even for superadmin
  const lock={requestedBy:'sa',status:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  for(const d of [admin,buyer,shop,anon])await assertFails(setDoc(doc(d,'pf_deletions','r'),lock));

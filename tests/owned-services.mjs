@@ -65,7 +65,7 @@ try{
  await denied(getDocs(query(collectionGroup(other,'serviceOrders'),where('customerId','==','customer'))));
  await ok(updateDoc(order(customer),{status:'cancelled',updatedAt:now()}));
  await denied(updateDoc(order(superDb),{status:'accepted',updatedAt:now()}));
- await denied(deleteDoc(order(superDb)));
+ await denied(deleteDoc(order(customer)));
  await ok(review(superDb,'service_AAAAAAAAAAAAAAAAAAAA','approved'));
  await env.withSecurityRulesDisabled(c=>setDoc(order(c.firestore(),'service_AAAAAAAAAAAAAAAAAAAA','complete'),orderValue));
  await ok(updateDoc(order(owner,'service_AAAAAAAAAAAAAAAAAAAA','complete'),{status:'accepted',updatedAt:now()}));
