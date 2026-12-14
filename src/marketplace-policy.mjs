@@ -4,6 +4,12 @@ export const REPORT_REASONS={misleading:'არასწორი ინფო�
 export const ms=v=>v?.toMillis?.()??(typeof v==='string'?Date.parse(v):typeof v==='number'?v:NaN);
 export function expiresAt(o){return VALID_DAYS.includes(o.validDays)?ms(o.renewedAt??o.createdAt)+o.validDays*86400000:Infinity}
 export function activeQuote(o,now=Date.now()){return expiresAt(o)>now}
+export function replacementPrice(enabled,value){
+ if(!enabled)return 0;
+ const price=typeof value==='number'?value:typeof value==='string'&&value.trim()?Number(value):NaN;
+ if(!Number.isFinite(price)||price<0||price>1000000)throw Error('შეიყვანე გამოცვლის ფასი. უფასო გამოცვლისთვის ჩაწერე 0.');
+ return price;
+}
 export function totalPrice(o){return Number(o.price)+(o.serviceAvailable===true?Number(o.servicePrice||0):0)}
 export function priceStats(offers){const values=offers.map(o=>Number(o.price)).filter(v=>Number.isFinite(v)&&v>0);return values.length?{count:values.length,min:Math.min(...values),max:Math.max(...values),average:values.reduce((a,b)=>a+b,0)/values.length}:null}
 export function demandStats(requests){const map=new Map();for(const r of requests){if(r.status==='hidden')continue;const key=[r.brand,r.model,r.category].join(' · ');map.set(key,(map.get(key)||0)+1)}return [...map.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}

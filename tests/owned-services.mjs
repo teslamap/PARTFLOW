@@ -11,7 +11,10 @@ try{
  const value={ownerId:'shop',businessType:'auto_service',parentShopId:'shop',name:'Service',city:'თბილისი',phone:'+995555000000',rulesMap:{'*~*~*':true},status:'pending',createdAt:now()};
  await env.withSecurityRulesDisabled(async c=>{for(const [id,role] of [['shop','customer'],['other','customer'],['customer','customer'],['super','superadmin'],['admin','admin']])await setDoc(doc(c.firestore(),'pf_members',id),{name:id,role,createdAt:Timestamp.now()});await setDoc(ref(c.firestore(),'shop'),{ownerId:'shop',businessType:'parts_shop',name:'Shop',city:'თბილისი',phone:'+995555000000',rulesMap:{'*~*~*':true},status:'approved',createdAt:Timestamp.now()})});
  await ok(getDoc(ref(customer,'customer'))); // Missing own business must remain readable.
- for(const id of ['service_AAAAAAAAAAAAAAAAAAAA','service_BBBBBBBBBBBBBBBBBBBB'])await ok(setDoc(ref(owner,id),value));
+ for(const id of ['service_AAAAAAAAAAAAAAAAAAAA','service_BBBBBBBBBBBBBBBBBBBB']){
+  await denied(setDoc(ref(owner,id),value));
+  await env.withSecurityRulesDisabled(c=>setDoc(ref(c.firestore(),id),value));
+ }
  for(const patch of [{ownerId:'other'},{parentShopId:'other'},{status:'approved'},{status:'rejected'},{name:'x'.repeat(101)},{extra:true},{createdAt:Timestamp.fromMillis(0)}])await denied(setDoc(ref(owner,'service_CCCCCCCCCCCCCCCCCCCC'),{...value,...patch}));
  await denied(setDoc(ref(other,'service_DDDDDDDDDDDDDDDDDDDD'),value));
  await denied(setDoc(ref(owner,'customer'),value)); // Branch IDs cannot squat another Auth account's business document.
@@ -38,7 +41,8 @@ try{
  await denied(setDoc(order(customer),{...orderValue,customerId:'other'}));
  await denied(setDoc(order(customer),{...orderValue,status:'accepted'}));
  await denied(setDoc(order(customer),{...orderValue,price:10}));
- await ok(setDoc(order(customer),orderValue));
+ await denied(setDoc(order(customer),orderValue));
+ await env.withSecurityRulesDisabled(c=>setDoc(order(c.firestore()),orderValue));
  await ok(getDoc(order(owner)));await ok(getDoc(order(customer)));await ok(getDoc(order(superDb)));
  for(const d of [anon,other,admin])await denied(getDoc(order(d)));
  await denied(getDocs(collection(customer,'pf_shops/service_AAAAAAAAAAAAAAAAAAAA/serviceOrders')));
@@ -63,7 +67,7 @@ try{
  await denied(updateDoc(order(superDb),{status:'accepted',updatedAt:now()}));
  await denied(deleteDoc(order(superDb)));
  await ok(review(superDb,'service_AAAAAAAAAAAAAAAAAAAA','approved'));
- await ok(setDoc(order(customer,'service_AAAAAAAAAAAAAAAAAAAA','complete'),orderValue));
+ await env.withSecurityRulesDisabled(c=>setDoc(order(c.firestore(),'service_AAAAAAAAAAAAAAAAAAAA','complete'),orderValue));
  await ok(updateDoc(order(owner,'service_AAAAAAAAAAAAAAAAAAAA','complete'),{status:'accepted',updatedAt:now()}));
  await ok(updateDoc(order(owner,'service_AAAAAAAAAAAAAAAAAAAA','complete'),{status:'completed',updatedAt:now()}));
  await denied(updateDoc(order(owner,'service_AAAAAAAAAAAAAAAAAAAA','complete'),{status:'cancelled',updatedAt:now()}));

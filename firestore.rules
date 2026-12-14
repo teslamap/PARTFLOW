@@ -89,7 +89,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow get: if resource==null ? (signed() && request.auth.uid==uid && !shopIdentityDeletionPending(uid)) : (readableShop() && !businessDeletionPending(uid,resource.data.ownerId));
       // Collection queries cannot resolve per-document job paths. Pending shops are suspended by the worker.
       allow list: if readableShop();
-      allow create: if signed()&&!businessDeletionPending(uid,request.resource.data.get('ownerId',''))&&validShop(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&((uid==request.auth.uid&&!serviceBusiness(request.resource.data)&&!request.resource.data.keys().hasAny(['parentShopId']))||(serviceBusiness(request.resource.data)&&uid.matches('service_[a-zA-Z0-9]{20}')&&uid!=request.auth.uid&&request.resource.data.parentShopId==request.auth.uid&&exists(/databases/$(database)/documents/pf_shops/$(request.auth.uid))&&!serviceBusiness(serviceParent(request.auth.uid))))&&request.resource.data.status in (serviceBusiness(request.resource.data)?['pending','pending_approval']:['pending'])&&!request.resource.data.keys().hasAny(['reviewReason','reviewedBy','reviewedAt'])&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
+      allow create: if signed()&&!businessDeletionPending(uid,request.resource.data.get('ownerId',''))&&validShop(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&uid==request.auth.uid&&!serviceBusiness(request.resource.data)&&!request.resource.data.keys().hasAny(['parentShopId'])&&request.resource.data.status=='pending'&&!request.resource.data.keys().hasAny(['reviewReason','reviewedBy','reviewedAt'])&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
       allow update: if !businessDeletionPending(uid,resource.data.get('ownerId',''))&&validShop(request.resource.data)
         && request.resource.data.ownerId==resource.data.ownerId
         && request.resource.data.createdAt==resource.data.createdAt
@@ -126,7 +126,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     match /pf_shops/{uid}/serviceOrders/{id} {
       allow get: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid) || resource.data.customerId==request.auth.uid);
       allow list: if signed() && !nestedBusinessDeletionPending(uid) && (superadmin() || serviceOwner(uid));
-      allow create: if signed() && !serviceOrderDeletionPending(uid,id) && flag('orders','ON') && servicePublic(uid) && validServiceOrder(uid,request.resource.data) && request.resource.data.customerId==request.auth.uid && !serviceOwner(uid) && request.resource.data.status=='pending' && request.resource.data.createdAt==request.time;
+      allow create: if false; // Only existing service orders may be completed or cancelled.
       allow update: if signed() && !serviceOrderDeletionPending(uid,id) && !nestedBusinessDeletionPending(uid) && validServiceOrder(uid,request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && ((resource.data.status in ['pending','accepted'] && request.resource.data.status=='cancelled' && (resource.data.customerId==request.auth.uid || serviceOwner(uid) || superadmin()))

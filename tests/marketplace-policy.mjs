@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {activeQuote,expiresAt,totalPrice,priceStats,demandStats,repeatFields,responseSeconds} from '../src/marketplace-policy.mjs';
+import {replacementPrice,activeQuote,expiresAt,totalPrice,priceStats,demandStats,repeatFields,responseSeconds} from '../src/marketplace-policy.mjs';
 import {buildNotifications} from '../src/notifications.mjs';
 const createdAt='2026-11-20T00:00:00Z',now=Date.parse(createdAt);
 assert.equal(activeQuote({createdAt,validDays:1},now+86400000-1),true);
@@ -7,6 +7,11 @@ assert.equal(activeQuote({createdAt,validDays:1},now+86400000),false);
 assert.equal(activeQuote({createdAt},now+999999999),true);
 assert.equal(expiresAt({createdAt,validDays:3,renewedAt:{toMillis:()=>now+86400000}}),now+4*86400000);
 assert.equal(totalPrice({price:100,serviceAvailable:true,servicePrice:20}),120);
+assert.equal(totalPrice({price:100,serviceAvailable:true,servicePrice:0}),100);
+assert.equal(replacementPrice(false,'45'),0);
+assert.equal(replacementPrice(true,'0'),0);
+assert.equal(replacementPrice(true,'14.50'),14.5);
+for(const value of [null,undefined,'',' ',-1,Infinity,1000001])assert.throws(()=>replacementPrice(true,value));
 assert.deepEqual(priceStats([{price:20},{price:100},{price:0}]),{count:2,min:20,max:100,average:60});
 assert.equal(priceStats([]),null);
 assert.deepEqual(demandStats([{brand:'Toyota',model:'Prius',category:'x',status:'open'},{brand:'Toyota',model:'Prius',category:'x',status:'closed'},{brand:'Toyota',model:'Prius',category:'x',status:'hidden'}]),[['Toyota · Prius · x',2]]);

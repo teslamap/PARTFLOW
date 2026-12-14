@@ -16,8 +16,10 @@ try{
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)missing.push(r.url())});
   // Old shared demo links should now open the ordinary entry screen.
   await page.goto(base+name+'.html?demo=1');
-  const selector=name==='services'?'#root h1, #root h2':['mobile-customer','app'].includes(name)?'.mc-auth':'.auth-card';
+  const selector=['mobile-customer','app'].includes(name)?'.mc-auth':'.auth-card';
   await page.locator(selector).first().waitFor({timeout:20000});
+  if(name==='services')assert.equal(new URL(page.url()).pathname,'/PARTFLOW/customer.html');
+  assert.equal(await page.locator('a[href*="services.html"]').count(),0);
   assert.equal(await page.locator('.demo-toggle,.demo-banner,.mc-demo,.mc-demo-link,a[href*="demo=1"]').count(),0,name+' exposes demo UI');
   assert.deepEqual(errors,[],name+' JS errors');assert.deepEqual(missing,[],name+' missing local assets');await page.close();console.log('PASS browser smoke: '+name);
  }

@@ -1,12 +1,12 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Store,Wrench,Truck,Coins,Gift,Tag,CalendarDays,Plus,MoreVertical,PenLine,Power,Info,CheckCircle2,Clock3,Search,History,Save,RotateCcw} from 'lucide-react';
+import {Store,Truck,Coins,Gift,Tag,CalendarDays,Plus,MoreVertical,PenLine,Power,Info,CheckCircle2,Clock3,Search,History,Save,RotateCcw} from 'lucide-react';
 import './package-manager.css';
 
 type Kind='parts_shop'|'auto_service'|'tow_driver';
 type Row=Record<string,any>;
 const kinds:{id:Kind;name:string;single:string;icon:any}[]=[
  {id:'parts_shop',name:'მაღაზიები',single:'ავტომაღაზია',icon:Store},
- {id:'auto_service',name:'ავტოსერვისები',single:'ავტოსერვისი',icon:Wrench},
+
  {id:'tow_driver',name:'ევაკუატორები',single:'ევაკუატორი',icon:Truck}
 ];
 const initial=()=>({name:'',description:'',monthlyPriceGEL:100,trialDays:30,graceDays:5,maxServices:10,maxStaff:5,allowCustomPrice:false,active:true});
@@ -65,13 +65,13 @@ export function PackageManager({packages=[],audit=[],shops=[],drivers=[],act,bus
      <label>თვიური ფასი (₾)<input value={form.monthlyPriceGEL} onChange={e=>update('monthlyPriceGEL',e.target.value)} type="number" min="0" max="1000000" step="0.01" required/></label>
      <label>საცდელი პერიოდი (დღე)<input value={form.trialDays} onChange={e=>update('trialDays',e.target.value)} type="number" min="0" max="3650" step="1" required/></label>
      <label>გრეის პერიოდი (დღე)<input value={form.graceDays} onChange={e=>update('graceDays',e.target.value)} type="number" min="0" max="60" step="1" required/></label>
-     {kind==='auto_service'&&<><label>მაქს. სერვისები<input value={form.maxServices} onChange={e=>update('maxServices',e.target.value)} type="number" min="1" max="10000" required/></label><label>მაქს. ხელოსნები<input value={form.maxStaff} onChange={e=>update('maxStaff',e.target.value)} type="number" min="1" max="10000" required/></label></>}
+
      <label className="pfp-switchline"><span>ინდივიდუალური ტარიფის დაშვება</span><input type="checkbox" role="switch" checked={form.allowCustomPrice} onChange={e=>update('allowCustomPrice',e.target.checked)}/></label>
      <label className="pfp-switchline"><span>პაკეტი აქტიურია</span><input type="checkbox" role="switch" checked={form.active} onChange={e=>update('active',e.target.checked)}/></label>
      <div className="pfp-buttons"><button className="pfp-save" disabled={busy||demo}><Save size={17}/>{editing?'ცვლილებების შენახვა':'პაკეტის შექმნა'}</button><button type="button" className="pfp-cancel" onClick={reset}>გასუფთავება</button></div>
     </form>
    </section>
-   <aside className="pfp-panel pfp-preview"><h2>პაკეტის წინასწარი ნახვა</h2><div className="pfp-preview-banner"><currentKind.icon size={25}/><strong>{preview.name||currentKind.single+' სტანდარტი'}</strong></div><ul><li>ბიზნესის ტიპი: <b>{currentKind.name}</b></li><li>თვიური ფასი: <b>{coin(form.monthlyPriceGEL)}</b></li><li>საცდელი პერიოდი: <b>{form.trialDays} დღე</b></li><li>გრეის პერიოდი: <b>{form.graceDays} დღე</b></li>{kind==='auto_service'&&<><li>სერვისები: <b>{form.maxServices}</b></li><li>ხელოსნები: <b>{form.maxStaff}</b></li></>}<li>სტატუსი: <b>{form.active?'აქტიური':'გამორთული'}</b></li></ul><p className="pfp-info"><Info size={19}/>ეს გვერდი ტარიფებსა და მინიჭებას მართავს. ავტომატური ჩამოჭრა და ბილინგი ჯერ დაკავშირებული არ არის.</p></aside>
+   <aside className="pfp-panel pfp-preview"><h2>პაკეტის წინასწარი ნახვა</h2><div className="pfp-preview-banner"><currentKind.icon size={25}/><strong>{preview.name||currentKind.single+' სტანდარტი'}</strong></div><ul><li>ბიზნესის ტიპი: <b>{currentKind.name}</b></li><li>თვიური ფასი: <b>{coin(form.monthlyPriceGEL)}</b></li><li>საცდელი პერიოდი: <b>{form.trialDays} დღე</b></li><li>გრეის პერიოდი: <b>{form.graceDays} დღე</b></li><li>სტატუსი: <b>{form.active?'აქტიური':'გამორთული'}</b></li></ul><p className="pfp-info"><Info size={19}/>ეს გვერდი ტარიფებსა და მინიჭებას მართავს. ავტომატური ჩამოჭრა და ბილინგი ჯერ დაკავშირებული არ არის.</p></aside>
   </div>
   <section className="pfp-panel"><div className="pfp-title"><h2>არსებული პაკეტები</h2><small>{plans.length} პაკეტი</small></div><div className="pfp-plans">{plans.length?plans.map(p=><article className={'pfp-plan'+(editing===p.id?' is-editing':'')} key={p.id}><div className="pfp-plan-head"><span className="pfp-plan-icon"><currentKind.icon size={20}/></span><strong>{p.name}</strong><details className="pfp-options"><summary aria-label={p.name+' მოქმედებები'}><MoreVertical size={18}/></summary><div><button type="button" onClick={e=>{edit(p);e.currentTarget.closest('details')?.removeAttribute('open')}}><PenLine size={15}/> რედაქტირება</button><button type="button" disabled={busy||demo} onClick={e=>{void toggle(p);e.currentTarget.closest('details')?.removeAttribute('open')}}><Power size={15}/>{p.active===false?'ჩართვა':'გამორთვა'}</button></div></details></div>{p.description&&<p className="pfp-plan-description">{p.description}</p>}<div className="pfp-plan-values"><span><small>ფასი</small><b>{coin(p.monthlyPriceGEL===undefined?100:p.monthlyPriceGEL)}</b></span><span><small>საცდელი</small><b>{number(p.trialDays,0)} დღე</b></span><span><small>გრეისი</small><b>{number(p.graceDays,5)} დღე</b></span><span><small>სტატუსი</small><b className={p.active===false?'pfp-inactive':'pfp-active'}>{p.active===false?'გამორთული':'აქტიური'}</b></span></div></article>):<div className="pfp-empty"><Plus size={20}/>ამ კატეგორიაში პაკეტი ჯერ არ არის. შექმენი ზემოთ მოცემული ფორმით.</div>}</div></section>
   <section className="pfp-panel"><div className="pfp-title"><h2>პაკეტის მინიჭება</h2><small>{currentKind.name}</small></div><form className="pfp-assign" onSubmit={assign}>

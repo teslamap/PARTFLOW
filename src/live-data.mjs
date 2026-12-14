@@ -64,7 +64,7 @@ export function subscribePanelData(db,identity,next,error,{panel='customer',page
   }
   if(isAdmin||isCustomer)offers('owner',isAdmin?[]:[where('ownerId','==',identity.id)]);
   if(isShop)offers('shop',[where('shopId','==',identity.id)]);
-  watch('shops','shops',isAdmin?[]:[where('status','==','approved')],v=>{shops=v});
+  watch('shops','shops',isAdmin?[]:[where('status','==','approved')],v=>{shops=v.filter(s=>s.businessType!=='auto_service')});
   if(panel==='superadmin'&&profile?.role==='superadmin')watch('users','members',[],v=>{users=v});
   children.push(()=>{for(const stop of extraStops.values())stop()});
   building=false;
@@ -77,6 +77,6 @@ export function subscribePanelData(db,identity,next,error,{panel='customer',page
  const roots=[
   onSnapshot(own('members'),s=>{if(stopped)return;profile=s.exists()?row(s.id,s.data()):{...identity,role:'customer'};if(identity.claimsOnly===true)profile.role=identity.role;profileReady=true;rebuild()},rootError)
  ];
- if(isShop)roots.push(onSnapshot(own('shops'),s=>{if(stopped)return;shop=s.exists()?s.data():null;shopReady=true;rebuild()},rootError));
+ if(isShop)roots.push(onSnapshot(own('shops'),s=>{if(stopped)return;shop=s.exists()&&s.data().businessType!=='auto_service'?s.data():null;shopReady=true;rebuild()},rootError));
  return()=>{stopped=true;generation++;roots.forEach(stop=>stop());children.forEach(stop=>stop())};
 }

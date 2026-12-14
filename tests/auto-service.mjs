@@ -12,7 +12,8 @@ try {
  await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'pf_shops/service'),{ownerId:'service',businessType:'parts_shop',name:'Parent Shop',city:'თბილისი',phone:'+995555000000',rulesMap:{'*~*~*':true},status:'pending',createdAt:Timestamp.now()}));
  const service={ownerId:'service',parentShopId:'service',businessType:'auto_service',name:'Service',city:'თბილისი',phone:'+995 555 000 000',rulesMap:{'*~*~*':true},status:'pending_approval',createdAt:serverTimestamp()};
  for(const patch of [{status:'approved'},{ownerId:'other'},{businessType:'invalid'},{reviewReason:'forged',reviewedBy:'super',reviewedAt:serverTimestamp()},{extra:true},{name:'x'.repeat(101)}])await assertFails(setDoc(ref(owner),{...service,...patch}));
- await assertSucceeds(setDoc(ref(owner),service));
+ await assertFails(setDoc(ref(owner),service));
+ await env.withSecurityRulesDisabled(c=>setDoc(ref(c.firestore()),service));
  await assertFails(getDoc(ref(anon)));await assertFails(getDoc(ref(other)));
  await assertSucceeds(getDoc(ref(owner)));await assertSucceeds(getDoc(ref(superDb)));
  await assertFails(updateDoc(ref(owner),{status:'approved'}));

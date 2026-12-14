@@ -11,7 +11,8 @@ export function ShopLocationEditor({shop,admin=false,demo=false,picked,onPick}:a
  return <form className="pf-map-editor" onSubmit={async e=>{e.preventDefault();if(demo||busy)return;setBusy(true);setMessage('');try{const fields=locationFields(point,address);await updateDoc(doc(db,'pf_shops',shop.id),{...fields,...(!admin?{status:shop.businessType==='auto_service'?'pending_approval':'pending'}:{})});setMessage(admin?'ზუსტი პინი შენახულია.':'პინი შენახულია და გადაეცა ადმინისტრატორს დასამტკიცებლად.')}catch(e:any){setMessage(e.code==='permission-denied'?'ამ მაღაზიის პინის შეცვლის უფლება არ გაქვს.':e.message)}finally{setBusy(false)}}}><h3>{shop.name} — ზუსტი პინი</h3><p>დააჭირე რუკაზე მაღაზიის ადგილს ან ჩაწერე კოორდინატები.</p>{!admin&&<SharedMap pins={validPoint(point)?[{id:'picked',position:point,label:shop.name,kind:'picked'}]:[]} center={validPoint(point)?point:CITY_CENTERS[shop.city]} onPick={select} label="მაღაზიის პინის არჩევა"/>}<label>ზუსტი მისამართი<input maxLength={300} value={address} onChange={e=>setAddress(e.target.value)}/></label><div className="pf-map-coordinates"><label>განედი<input type="number" step="any" min="-90" max="90" required value={point?.lat??''} onChange={e=>select({...point,lat:e.target.value===''?undefined:Number(e.target.value)})}/></label><label>გრძედი<input type="number" step="any" min="-180" max="180" required value={point?.lng??''} onChange={e=>select({...point,lng:e.target.value===''?undefined:Number(e.target.value)})}/></label></div><button className="primary" disabled={demo||busy||!validPoint(point)}>{busy?'ინახება…':'პინის შენახვა'}</button>{message&&<p role="status">{message}</p>}</form>
 }
 export function AdminShopMap({demo=false,shops:demoShops=[]}:any){
- const [shops,setShops]=useState<Row[]>(demo?demoShops:[]),[error,setError]=useState(''),[selected,setSelected]=useState(''),[search,setSearch]=useState(''),[picked,setPicked]=useState<any>(null);
+ const [records,setShops]=useState<Row[]>(demo?demoShops:[]),[error,setError]=useState(''),[selected,setSelected]=useState(''),[search,setSearch]=useState(''),[picked,setPicked]=useState<any>(null);
+ const shops=records.filter(s=>s.businessType!=='auto_service');
  useEffect(()=>{if(demo)return;return onSnapshot(collection(db,'pf_shops'),s=>setShops(s.docs.map(d=>({id:d.id,...d.data()}))),()=>setError('მაღაზიების რუკა ვერ ჩაიტვირთა. სცადე თავიდან.'))},[demo]);
  const visible=shops.filter(s=>(s.name+' '+s.city+' '+s.phone).toLocaleLowerCase('ka').includes(search.toLocaleLowerCase('ka'))),shop=shops.find(s=>s.id===selected),pins=visible.map(shopPin).filter(Boolean),exact=shops.filter(s=>validPoint(s.mapLocation)).length;
  const choose=(id:string)=>{if(id==='picked')return;setSelected(id);setPicked(null)};
@@ -19,9 +20,10 @@ export function AdminShopMap({demo=false,shops:demoShops=[]}:any){
 }
 export function CustomerShopMap({data,request:fixedRequest}:any){
  const previousAccepted=useRef(new Map<string,string>());
- const [shops,setShops]=useState<Row[]>(data.shops||[]),[selected,setSelected]=useState(''),[error,setError]=useState('');
+ const [records,setShops]=useState<Row[]>(data.shops||[]),[selected,setSelected]=useState(''),[error,setError]=useState('');
  const own=(data.requests||[]).filter((r:Row)=>r.ownerId===data.user?.id),accepted=own.filter((r:Row)=>r.acceptedOfferId).sort((a:Row,b:Row)=>String(b.createdAt).localeCompare(String(a.createdAt))),signature=accepted.map((r:Row)=>r.id+':'+r.acceptedOfferId).join('|');
  useEffect(()=>{const changed=accepted.find((r:Row)=>previousAccepted.current.get(r.id)!==r.acceptedOfferId);if(changed)setSelected(changed.id);previousAccepted.current=new Map(accepted.map((r:Row)=>[r.id,r.acceptedOfferId]));},[signature]);
+ const shops=records.filter(s=>s.businessType!=='auto_service');
  useEffect(()=>{if(data.demo||!auth.currentUser)return;return onSnapshot(query(collection(db,'pf_shops'),where('status','==','approved')),s=>setShops(s.docs.map(d=>({id:d.id,...d.data()}))),()=>setError('მაღაზიების პინები ვერ ჩაიტვირთა.'))},[data.demo]);
  const newlyAccepted=accepted.find((r:Row)=>previousAccepted.current.get(r.id)!==r.acceptedOfferId);
  const request=fixedRequest||newlyAccepted||(selected==='browse'?null:own.find((r:Row)=>r.id===selected)||accepted[0]),visible=scopedShops(shops,request,data.offers||[]),pins=visible.map(shopPin).filter(Boolean);

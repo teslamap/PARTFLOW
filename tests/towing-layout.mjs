@@ -13,7 +13,7 @@ try{
  const {CustomerTowing,TowDriverPanel,TowDriverApprovals}=await server.ssrLoadModule('/src/towing-ui.tsx');
  const towingSource=await readFile(new URL('../src/towing-ui.tsx',import.meta.url),'utf8');
  const {AdminShopMap,CustomerShopMap}=await server.ssrLoadModule('/src/shop-map.tsx');
- const allShops=Array.from({length:350},(_,i)=>({id:'s'+i,name:'Map Shop '+i,city:'ბათუმი',status:'approved'}));const adminMap=renderToStaticMarkup(createElement(AdminShopMap,{demo:true,shops:allShops}));assert.match(adminMap,/Map Shop 349/);assert.match(adminMap,/pf-map-large/);
+ const allShops=Array.from({length:350},(_,i)=>({id:'s'+i,name:'Map Shop '+i,city:'ბათუმი',status:'approved'}));allShops.push({...allShops[0],id:"legacy",name:"Hidden service",businessType:"auto_service"});const adminMap=renderToStaticMarkup(createElement(AdminShopMap,{demo:true,shops:allShops}));assert.match(adminMap,/Map Shop 349/);assert.doesNotMatch(adminMap,/Hidden service/);assert.match(adminMap,/pf-map-large/);
  const chosen=renderToStaticMarkup(createElement(CustomerShopMap,{data:{user:{id:'u'},shops:[{id:'winner',name:'Winning shop',city:'ბათუმი'},{id:'loser',name:'Competing shop',city:'თბილისი'}],requests:[{id:'r',ownerId:'u',acceptedOfferId:'o',part:'Part'}],offers:[{id:'o',requestId:'r',shopId:'winner'}]}}));assert.match(chosen,/Winning shop/);assert.doesNotMatch(chosen,/Competing shop/);
  const {TowingApp}=await server.ssrLoadModule('/src/towing-app.tsx');
  const App=(await server.ssrLoadModule('/src/partflow.tsx')).default;
@@ -29,8 +29,8 @@ try{
  for(const html of [driver,admin])assert.doesNotMatch(html,/name="origin"|name="destination"|name="pickupAt"/);
  assert.doesNotMatch(admin,/დამტკიცებაზე გაგზავნა/);
  const driverPage=render(TowingApp);assert.match(driverPage,/tow-app-theme/);assert.match(driverPage,/მუქი თემა/);assert.match(driverPage,/role="switch" aria-checked="false"/);assert.match(driverPage,/tow-driver-map-screen/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
- for(const role of ['shop','admin','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
+ for(const role of ['shop','admin','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/ავტოსერვის|SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
  const MobileCustomer=(await server.ssrLoadModule('/src/mobile-customer.tsx')).default;const mobile=render(MobileCustomer,{testFixture:true});assert.match(mobile,/SOS — ევაკუატორი/);assert.match(mobile,/დაგეგმილი გადაყვანა/);assert.doesNotMatch(mobile,/მძღოლის რეგისტრაცია/);
- const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
+ const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.doesNotMatch(customerPage,/ავტოსერვის/);assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
  console.log('PASS: customer-only SOS/scheduled forms, independent driver page and no towing forms in shop/admin panels');
 }finally{await server.close();delete globalThis.document;delete globalThis.location;delete globalThis.localStorage;}
