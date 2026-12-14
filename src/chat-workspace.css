@@ -44,3 +44,14 @@ html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"])
 @media(max-width:760px){html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-shell{height:calc(100dvh - 155px);min-height:0;border-radius:12px}html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-shell>.pf-chat-thread,html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-list{height:100%;min-height:0}html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-message-area{padding:14px 12px}html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-compose-area{padding:8px}html:is([data-role="customer"],[data-role="mobile-customer"],[data-role="shop"]) .pf-chat-thread-head{padding:10px 12px}}
 
 .pf-chat-add-part-button{margin:10px 0}.pf-chat-add-part-form{margin:12px 0}.pf-chat-add-part-form>label{display:grid;gap:6px}.pf-chat-add-part-form input,.pf-chat-add-part-form select,.pf-chat-add-part-form textarea{width:100%;box-sizing:border-box}.pf-chat-additional-card{border-left:4px solid #b6530a}
+
+
+/* Full-height messenger layout on the dedicated chat page. */
+.app-commerce .pf-chat-shell{height:auto;min-height:0;flex:1;width:100%;grid-template-columns:minmax(270px,32%) minmax(0,1fr);overflow:hidden}
+.app-commerce .pf-chat-list{display:flex;flex-direction:column;min-height:0;height:100%;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.app-commerce .pf-chat-thread{height:100%;min-height:0;overflow:hidden}
+.app-commerce .pf-chat-message-area{min-height:0;max-height:none;flex:1;overflow-y:auto;overscroll-behavior:contain}
+@media(max-width:760px){.app-commerce .pf-chat-shell{height:auto;min-height:0;display:block}.app-commerce .pf-chat-list,.app-commerce .pf-chat-shell>.pf-chat-thread{height:100%;min-height:0}.app-commerce .pf-chat-thread{display:flex}.app-commerce .pf-chat-message-area{min-height:0;max-height:none}}
+
+html:is([data-role="customer"],[data-role="shop"]) .app-commerce .pf-chat-shell{height:100%;min-height:0;max-height:none}
+@media(max-width:760px){html:is([data-role="customer"],[data-role="shop"]) .app-commerce .pf-chat-shell{height:100%;min-height:0}}

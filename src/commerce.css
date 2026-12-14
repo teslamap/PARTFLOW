@@ -28,3 +28,11 @@
 .commerce .pf-support-other{background:var(--chat-surface);border:1px solid var(--chat-line)}
 .commerce .pf-support-toolbar,.commerce .pf-support-results{background:var(--chat-soft);border-color:var(--chat-line)}
 @media(max-width:760px){.commerce .pf-chat-shell{border-radius:15px}.commerce .commerce-actions{flex-wrap:nowrap;overflow-x:auto}.commerce .commerce-actions button{flex:0 0 auto;white-space:nowrap}.commerce .pf-chat-list,.commerce .pf-chat-thread{min-height:0}}
+
+
+/* Let the chat and support panels use the space freed by the removed page header. */
+.app-commerce .commerce{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.app-commerce .commerce-chat-sections{flex:0 0 auto;margin:0 0 10px}
+.app-commerce .commerce .pf-chat-shell{flex:1;min-height:0}
+.app-commerce .pf-support{flex:1;min-height:0;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.app-commerce .pf-support-history{height:100%;max-height:none;min-height:0;overflow-y:auto;overscroll-behavior:contain}
