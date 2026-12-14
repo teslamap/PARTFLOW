@@ -49,12 +49,12 @@ try{
  await env.withSecurityRulesDisabled(async c=>updateDoc(doc(c.firestore(),'pf_shops','shop'),{status:'approved'}));
  await assert.rejects(createChatCard(shop,'shop','r_shop',{part:'ტესტი',price:50,condition:'ახალი',delivery:'მიწოდება',note:'აღწერა'}));
  await assert.rejects(confirmOrder(buyer,'buyer','r_shop',1)); // stale card
- await assertSucceeds(confirmOrder(buyer,'buyer','r_shop',2));
- await assertSucceeds(createChatCard(shop,'shop','r_shop',{part:'უკანა ფარი',price:120,condition:'მეორადი',delivery:'თბილისში',note:'ხელით შევსებული აღწერა'}));
+ console.log('CHAT-CHECK: winner confirmed'); await assertSucceeds(confirmOrder(buyer,'buyer','r_shop',2));
+ console.log('CHAT-CHECK: before add-on create'); await assertSucceeds(createChatCard(shop,'shop','r_shop',{part:'უკანა ფარი',price:120,condition:'მეორადი',delivery:'თბილისში',note:'ხელით შევსებული აღწერა'})); console.log('CHAT-CHECK: add-on created');
  const addOn=await getDocs(query(collection(buyer,'pf_chat_cards'),where('offerId','==','r_shop'),where('ownerId','==','buyer')));assert.equal(addOn.size,1);assert.equal(addOn.docs[0].data().part,'უკანა ფარი');
  await assertFails(updateDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id),{price:1,updatedAt:serverTimestamp()}));
  await assertFails(getDocs(query(collection(wrong,'pf_chat_cards'),where('offerId','==','r_shop'))));
- await assertSucceeds(answerChatCard(buyer,'buyer',addOn.docs[0].id,'accepted'));assert.equal((await getDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id))).data().status,'accepted');
+ console.log('CHAT-CHECK: before add-on accept'); await assertSucceeds(answerChatCard(buyer,'buyer',addOn.docs[0].id,'accepted')); console.log('CHAT-CHECK: add-on accepted');assert.equal((await getDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id))).data().status,'accepted');
  assert.equal((await getDoc(doc(buyer,'pf_requests','r'))).data().acceptedOfferId,'r_shop');
  assert.equal((await getDoc(doc(buyer,'pf_orders','r'))).data().confirmationVersion,2);
  await assertSucceeds(writeChatMessage(buyer,'buyer','r_shop','გამოვდივარ'));
