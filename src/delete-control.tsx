@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Trash2,Info} from 'lucide-react';
 import {batchEndpoint,batchApi} from './batch-api';
 
-import {deleteConversation} from './delete-conversation.mjs';
+import {deleteConversation,deleteTowRequest} from './delete-conversation.mjs';
 import {mutate} from './data';
 import {db} from './firebase';
 
@@ -12,17 +12,18 @@ export function DeleteControl({targetType,targetId,label,parentId,admin=false,di
  const title=label||labels[targetType]||'ჩანაწერი';
  const directOrder=admin&&targetType==='order';
  const directSupport=admin&&targetType==='support';
- if(!batchEndpoint&&!directOrder&&!directSupport)return <span className="pf-delete-control">
+ const directTow=admin&&targetType==='towRequest';
+ if(!batchEndpoint&&!directOrder&&!directSupport&&!directTow)return <span className="pf-delete-control">
   <button type="button" className="secondary" aria-expanded={!!error} onClick={()=>setError(error?'':'წაშლის სერვისი ჯერ არ არის ჩართული.')}><Info size={15}/>წაშლა მიუწვდომელია</button>
   {error&&<small role="status">{error}</small>}
  </span>;
  async function remove(){
   if(disabled||busy)return;
   if(!window.confirm(targetType==='order'?'სამუდამოდ წაიშალოს შეკვეთა „'+title+'“, მოთხოვნა, ყველა შეთავაზება, ჩატი და ისტორია? ეს მოქმედება ვერ გაუქმდება.':'სამუდამოდ წაიშალოს „'+title+'“ და მასთან დაკავშირებული მონაცემები? ეს მოქმედება ვერ გაუქმდება.'))return;
-  const confirmation=window.prompt('წაშლის დასადასტურებლად აკრიფე ზუსტად: DELETE '+targetId);
-  if(confirmation!==('DELETE '+targetId))return;
+  const confirmation='DELETE '+targetId;
+  if(!directOrder&&!directSupport&&!directTow&&window.prompt('წაშლის დასადასტურებლად აკრიფე ზუსტად: '+confirmation)!==confirmation)return;
   setBusy(true);setError('');
-  try{if(directOrder)await mutate({action:"deleteRequest",id:targetId});else if(directSupport)await deleteConversation(db,'support',targetId);else await batchApi(admin?'admin-delete':'owned-delete',{targetType,targetId,parentId,confirmation});onDeleted?.()}
+  try{if(directOrder)await mutate({action:"deleteRequest",id:targetId});else if(directSupport)await deleteConversation(db,'support',targetId);else if(directTow)await deleteTowRequest(db,targetId);else await batchApi(admin?'admin-delete':'owned-delete',{targetType,targetId,parentId,confirmation});onDeleted?.()}
   catch(e:any){setError(e?.message||'წაშლა ვერ შესრულდა');window.dispatchEvent(new Event('pf-deletion-jobs-changed'))}
   finally{setBusy(false)}
  }

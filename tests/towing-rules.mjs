@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,updateDoc,getDoc,getDocs,collection,query,where,serverTimestamp,Timestamp,deleteDoc,deleteField} from 'firebase/firestore';
 import {applyTowDriver,createTowRequest,claimTow,towAction} from '../src/towing.mjs';
+import {deleteTowRequest} from '../src/delete-conversation.mjs';
 const env=await initializeTestEnvironment({projectId:'demo-partflow',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync('firestore.rules','utf8')}});
 const db=uid=>env.authenticatedContext(uid,{email:uid+'@example.com',email_verified:true}).firestore();
 const alice=db('alice'),bob=db('bob'),carol=db('carol'),other=db('other'),admin=db('admin'),anon=env.unauthenticatedContext().firestore();
@@ -13,6 +14,26 @@ async function request(d=details){return (await createTowRequest(alice,'alice',d
 try{
  await env.clearFirestore();
  await env.withSecurityRulesDisabled(async c=>{for(const [uid,role] of [['alice','customer'],['bob','customer'],['carol','customer'],['other','customer'],['admin','superadmin']])await setDoc(doc(c.firestore(),'pf_members',uid),{name:uid,role,createdAt:Timestamp.now()})});
+ const toDelete=await request(),toKeep=await request();
+ await seed(toDelete,{status:'completed'});
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  for(const name of ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries']){
+   await setDoc(doc(d,name,'remove_'+toDelete),{requestId:toDelete});
+   await setDoc(doc(d,name,'keep_'+toKeep),{requestId:toKeep});
+  }
+ });
+ await assertFails(deleteTowRequest(alice,toDelete));
+ await assertFails(deleteDoc(rr(admin,toDelete)));
+ await assertSucceeds(deleteTowRequest(admin,toDelete));
+ await assertSucceeds(deleteTowRequest(admin,toDelete));
+ assert.equal((await getDoc(rr(admin,toDelete))).exists(),false);
+ assert.equal((await getDoc(rr(admin,toKeep))).exists(),true);
+ for(const name of ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries']){
+  assert.equal((await getDocs(query(collection(admin,name),where('requestId','==',toDelete)))).size,0);
+  assert.equal((await getDocs(query(collection(admin,name),where('requestId','==',toKeep)))).size,1);
+ }
+ await assertSucceeds(deleteTowRequest(admin,toKeep));
  for(const [d,id,city] of [[bob,'bob','ბათუმი'],[carol,'carol','ბათუმი'],[other,'other','თბილისი']])await assertSucceeds(applyTowDriver(d,id,{name:id,phone:'+995555123456',city,truck:'Tow AB-123 capacity 3t'}));
  await assertFails(updateDoc(dr(bob,'bob'),{status:'approved',updatedAt:serverTimestamp()}));
  await assertSucceeds(applyTowDriver(admin,'admin',{name:'Admin',phone:'+995555123456',city:'ბათუმი',truck:'Tow'}));

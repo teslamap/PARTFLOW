@@ -333,12 +333,12 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow update,delete: if false;
     }
     match /pf_admin_deletion_jobs/{id} {
-      allow get: if superadmin() && id.matches('(support|chat)_.+');
-      allow create: if superadmin() && id.matches('(support|chat)_.+')
+      allow get: if superadmin() && id.matches('(support|chat|towRequest)_.+');
+      allow create: if superadmin() && id.matches('(support|chat|towRequest)_.+')
         && request.resource.data.keys().hasOnly(['status','token','createdAt'])
         && request.resource.data.status=='pending' && text(request.resource.data.token,36)
         && request.resource.data.createdAt==request.time;
-      allow delete: if superadmin() && id.matches('(support|chat)_.+') && resource.data.status=='pending';
+      allow delete: if superadmin() && id.matches('(support|chat|towRequest)_.+') && resource.data.status=='pending';
     }
     match /pf_deletions/{id} {
       allow read: if superadmin();
@@ -372,7 +372,14 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
         ))
         || (approvedTowDriver() && resource.data.driverId==request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) && ((resource.data.status=='confirmed' && request.resource.data.status=='en_route') || (resource.data.status=='en_route' && request.resource.data.status=='transporting')))
       );
-      allow delete: if false;
+      allow delete: if superadmin() && towRequestDeletionPending(id);
+    }
+    // Legacy towing records and delivery receipts are removed only for a locked request.
+    match /{collectionName}/{id} {
+      allow list: if superadmin() && collectionName in ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries'];
+      allow delete: if superadmin() && collectionName in ['pf_tow_offers','pf_tow_quotes','pf_tow_dispatches','pf_inbox','pf_push_deliveries']
+        && resource.data.get('requestId',null) is string
+        && towRequestDeletionPending(resource.data.requestId);
     }
     match /pf_support_threads/{threadId} {
       function supportAccess(){return signed() && (superadmin() || resource.data.ownerId==request.auth.uid);}
