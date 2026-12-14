@@ -1,9 +1,10 @@
+import type {SupportSummary} from './support-unread';
 import {markSupportRead} from './support-unread';
 import {ContextTarget} from './context-menu';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {FormEvent,ReactNode} from 'react';
 import {addDoc,collection,doc,getDocs,limit,orderBy,onSnapshot,query,serverTimestamp,setDoc,updateDoc,where} from 'firebase/firestore';
-import {ArrowLeft,Check,CheckCheck,ChevronRight,ClipboardList,Clock3,Headset,Image as PhotoIcon,LockKeyhole,MessageCircle,Package,Search,Send,ShieldCheck,ShoppingBag,UserRound,Wrench,X} from 'lucide-react';
+import {ArrowLeft,Check,CheckCheck,ChevronRight,ClipboardList,Clock3,Headset,Info,Menu,MoreVertical,Trash2,Image as PhotoIcon,LockKeyhole,MessageCircle,Package,Search,Send,ShieldCheck,ShoppingBag,UserRound,Wrench,X} from 'lucide-react';
 import {db} from './firebase';
 import {deleteConversation} from './delete-conversation.mjs';
 import {chatClosed,joinChat,markChatRead,writeChatMessage} from './chat-workflow.mjs';
@@ -48,8 +49,8 @@ function Empty({message}:{message:string}){return <div className="pfm-empty"><Me
 function MessageComposer({value,setValue,send,disabled,placeholder='შეტყობინება...',note}:{value:string,setValue:(v:string)=>void,send:(e:FormEvent)=>void,disabled?:boolean,placeholder?:string,note?:string}){
  return <div className="pfm-compose">{note&&<small>{note}</small>}<form onSubmit={send}><textarea rows={1} maxLength={2000} aria-label="შეტყობინება" placeholder={placeholder} value={value} disabled={disabled} onChange={e=>setValue(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(value.trim()&&!disabled)e.currentTarget.form?.requestSubmit()}}}/><button type="submit" disabled={disabled||!value.trim()} aria-label="შეტყობინების გაგზავნა"><Send size={19}/></button></form></div>;
 }
-export function AdminMessenger({mode,data,uid,targetOfferId}:{mode:'chat'|'support',data:Row,uid:string,targetOfferId?:string}){
- return mode==='chat'?<AdminBusinessMessages data={data} uid={uid} targetOfferId={targetOfferId}/>:<AdminSupportMessages uid={uid}/>;
+export function AdminMessenger({mode,data,uid,targetOfferId,supportSummaries,onOpenMenu}:{mode:'chat'|'support',data:Row,uid:string,targetOfferId?:string,supportSummaries?:Record<string,SupportSummary>,onOpenMenu?:()=>void}){
+ return mode==='chat'?<AdminBusinessMessages data={data} uid={uid} targetOfferId={targetOfferId}/>:<AdminSupportMessages uid={uid} summaries={supportSummaries||{}} onOpenMenu={onOpenMenu}/>;
 }
 function AdminBusinessMessages({data,uid,targetOfferId}:{data:Row,uid:string,targetOfferId?:string}){
  const [selected,setSelected]=useState(targetOfferId||''),[screen,setScreen]=useState<Screen>('inbox'),[search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[draft,setDraft]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[photo,setPhoto]=useState('');
@@ -97,7 +98,7 @@ function AdminBusinessMessages({data,uid,targetOfferId}:{data:Row,uid:string,tar
 }
 type Contact={id:string,ownerId:string,kind:string,name:string};
 const kindName=(k:string)=>k==='shop'?'მაღაზია':k==='driver'?'ევაკუატორი':'მომხმარებელი';
-function AdminSupportMessages({uid}:{uid:string}){
+function AdminSupportMessages({uid,summaries,onOpenMenu}:{uid:string;summaries:Record<string,SupportSummary>;onOpenMenu?:()=>void}){
  const threads=useRows('pf_support_threads',[orderBy('updatedAt','desc'),limit(200)],'support');
  const [selected,setSelected]=useState(''),[screen,setScreen]=useState<Screen>('inbox'),[search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[people,setPeople]=useState<Contact[]>([]),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const memberRows=useRows('pf_members',[limit(500)],'supportMembers');
@@ -106,10 +107,12 @@ function AdminSupportMessages({uid}:{uid:string}){
  const thread=useSingle('pf_support_threads/'+selected,selected,!!selected);
  const messages=useRows('pf_support_threads/'+selected+'/messages',[orderBy('createdAt','desc'),limit(100)],'supportMessages:'+selected,!!thread.value&&!!selected);
  const log=useRef<HTMLDivElement>(null);
+ const details=useRef<HTMLDialogElement>(null);
+ const more=useRef<HTMLDetailsElement>(null);
  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[messages.rows,selected,screen]);
  useEffect(()=>{if(!search.trim()){setPeople([]);return}let cancelled=false;const sources:[string,string][]=[['pf_members','customer'],['pf_shops','shop'],['pf_tow_drivers','driver']];void Promise.allSettled(sources.map(async([collectionName,kind])=>{const snap=await getDocs(query(collection(db,collectionName),limit(500)));return snap.docs.filter(d=>kind!=='shop'||d.data().businessType!=='auto_service').filter(d=>kind!=='customer'||!['admin','superadmin'].includes(d.data().role)).map(d=>({id:kind==='customer'?d.id:kind==='shop'?'shop_'+(d.data().ownerId||d.id):'driver_'+d.id,ownerId:kind==='shop'?(d.data().ownerId||d.id):d.id,kind,name:displayName(d.data())||kindName(kind)}))})).then(results=>{if(cancelled)return;setPeople([...new Map(results.flatMap(r=>r.status==='fulfilled'?r.value:[]).map(p=>[p.id,p])).values()]);if(results.every(r=>r.status==='rejected'))setError('ადრესატების ძებნაზე წვდომა შეზღუდულია')});return()=>{cancelled=true}},[search]);
  const q=search.toLocaleLowerCase('ka').trim();
- const filtered=threads.rows.filter(t=>(filter==='all'||filter==='open'&&t.status==='open'||filter==='closed'&&t.status!=='open')&&([personName(t.ownerId,t.name),t.ownerId,t.id,kindName(t.kind)].join(' ').toLocaleLowerCase('ka').includes(q)));
+ const filtered=threads.rows.filter(t=>(filter==='all'||filter==='unread'&&!!summaries[t.id]?.unread||filter==='closed'&&t.status!=='open')&&([personName(t.ownerId,t.name),t.ownerId,t.id,kindName(t.kind)].join(' ').toLocaleLowerCase('ka').includes(q))).sort((a,b)=>(summaries[b.id]?.updatedAt||ts(b.updatedAt))-(summaries[a.id]?.updatedAt||ts(a.updatedAt)));
  const extra=people.filter(p=>p.id!==selected&&!threads.rows.some(t=>t.id===p.id)&&[p.name,p.ownerId,kindName(p.kind)].join(' ').toLocaleLowerCase('ka').includes(q)).slice(0,12);
  const candidate=people.find(p=>p.id===selected);
  const label=(t:Row|null)=>t?kindName(t.kind)+' · '+personName(t.ownerId,t.name):candidate?kindName(candidate.kind)+' · '+candidate.name:'აირჩიე საუბარი';
@@ -121,14 +124,87 @@ function AdminSupportMessages({uid}:{uid:string}){
  const send=(e:FormEvent)=>{e.preventDefault();const value=draft.trim();if(!value||!active||busy)return;void perform(async()=>{await addDoc(collection(db,'pf_support_threads',selected,'messages'),{senderId:uid,text:value,session:thread.value?.session||1,createdAt:serverTimestamp()});setDraft('')})};
  useEffect(()=>{if(selected&&screen==='thread'&&thread.value&&messages.rows.length)markSupportRead(uid,selected)},[selected,screen,thread.value?.id,messages.rows.length,uid]);
  const rendered=[...messages.rows].reverse();
- return <MessengerFrame title="მხარდაჭერა" eyebrow="PARTFLOW / ADMIN / SUPPORT" count={threads.rows.length} screen={screen} setScreen={setScreen}
- inbox={<><InboxHead title="მხარდაჭერა" subtitle="მომხმარებლები · მაღაზიები · მძღოლები" search={search} setSearch={setSearch} filter={filter} setFilter={setFilter} filters={[[ 'all','ყველა'],['open','აქტიური'],['closed','დასრულებული']]}/><div className="pfm-inbox-label">დახმარების საუბრები</div><div className="pfm-items">{filtered.map(t=><ContextTarget key={t.id} actions={[{label:'მხარდაჭერის გახსნა',icon:'view',run:()=>choose(t.id)},{label:'ID-ის კოპირება',icon:'copy',run:()=>void navigator.clipboard?.writeText(t.id)},...([{label:'საუბრის წაშლა',icon:'delete' as const,danger:true,run:()=>void perform(async()=>{if(window.confirm('წაიშალოს მხარდაჭერის საუბარი?'))await deleteConversation(db,'support',t.id)})}])]}><button className={'pfm-item'+(selected===t.id?' selected':'')} onClick={()=>choose(t.id)}><Avatar kind={t.kind==='driver'?'driver':t.kind==='shop'?'shop':'customer'}/><span className="pfm-item-main"><strong>{personName(t.ownerId,t.name)}</strong><small>{kindName(t.kind)} · საუბარი #{t.session||1}</small><em>{t.status==='open'?'აქტიური საუბარი':'დასრულებული საუბარი'}</em></span><span className="pfm-item-side"><time>{time(t.updatedAt)}</time><span className={'pfm-mini-status'+(t.status==='open'?' open':'')}/></span></button></ContextTarget>)}{q&&extra.map(p=><button key={p.id} className="pfm-item" onClick={()=>choose(p.id)}><Avatar kind={p.kind==='shop'?'shop':p.kind==='driver'?'driver':'customer'}/><span className="pfm-item-main"><strong>{p.name}</strong><small>{kindName(p.kind)}</small><em>ახალი მხარდაჭერის საუბარი</em></span><ChevronRight size={16}/></button>)}{!filtered.length&&!extra.length&&<Empty message={q?'შედეგი ვერ მოიძებნა':'მხარდაჭერის ისტორია ჯერ ცარიელია'}/>}</div><div className="pfm-inbox-foot"><Headset size={16}/> ყველა სესიის ისტორია შენარჩუნებულია</div></>}
- thread={selected?<><div className="pfm-thread-head"><button className="pfm-back" onClick={()=>setScreen('inbox')} aria-label="საუბრების სიაში დაბრუნება"><ArrowLeft size={20}/></button><Avatar kind={thread.value?.kind==='shop'?'shop':thread.value?.kind==='driver'?'driver':'customer'}/><div className="pfm-person"><strong>{label(thread.value)}</strong><small>{active?'აქტიური მხარდაჭერა':thread.value?'დასრულებული საუბარი':'ახალი საუბარი'}</small></div>{thread.value&&<button className="pfm-detail-button" disabled={busy} title="მხარდაჭერის წაშლა" aria-label="მხარდაჭერის წაშლა" onClick={removeSupport}><X size={19}/></button>}<button className="pfm-detail-button" onClick={()=>setScreen('info')} aria-label="დეტალების ნახვა"><ClipboardList size={19}/></button></div>
-  <div className="pfm-request-strip pfm-support-banner"><span className="pfm-car"><Headset size={23}/></span><span><strong>PARTFLOW მხარდაჭერა</strong><small>{thread.value?'სესია #'+(thread.value.session||1):'ახალი საუბარი'}</small></span><ChevronRight size={18}/></div>
-  <div className="pfm-messages" role="log" aria-label="მხარდაჭერის მიმოწერა" ref={log}>{messages.error&&<p role="alert" className="pfm-error">{messages.error}</p>}{!rendered.length&&<Empty message="მიმოწერის ისტორია ცარიელია"/>}{rendered.map((m,i)=><div key={m.id} className="pfm-message-row">{(i===0||rendered[i-1].session!==m.session)&&<div className="pfm-system"><Headset size={14}/>საუბარი #{m.session||1} დაიწყო</div>}<div className={'pfm-bubble'+(m.senderId===uid?' mine':'')}><small className="pfm-admin-label">{m.senderId===uid?'ადმინისტრატორი':personName(thread.value?.ownerId)}</small><p>{m.text}</p><time>{time(m.createdAt)}</time></div></div>)}</div>
-  {error&&<p className="pfm-error" role="alert">{error}</p>}
-  {!active?<div className="pfm-compose"><button className="pfm-join" disabled={busy||(!thread.value&&!candidate)} onClick={()=>changeSession(true)}><Headset size={18}/>{thread.value?'საუბრის განახლება':'ახალი საუბრის დაწყება'}</button></div>:<><div className="pfm-session-bar"><span><i/>საუბარი აქტიურია</span><button onClick={()=>changeSession(false)} disabled={busy}>საუბრის დასრულება</button></div><MessageComposer value={draft} setValue={setDraft} send={send} disabled={busy} note="მხარდაჭერის შეტყობინება — ტექსტური მიმოწერა"/></>}
- </>:<Empty message="აირჩიე საუბარი ან ძებნით მოძებნე ადრესატი"/>}
- info={selected?<><div className="pfm-info-head"><h3>მხარდაჭერის დეტალები</h3><button aria-label="დახურვა" onClick={()=>setScreen('thread')}><X size={19}/></button></div><div className="pfm-info-body"><span className="pfm-info-icon"><Headset size={30}/></span><span className="pfm-kicker">დახმარების ცენტრი</span><h3>{label(thread.value)}</h3><p>{active?'საუბარი მიმდინარეობს':'საუბარი არ არის აქტიური'}</p><dl className="pfm-facts"><div><dt>ტიპი</dt><dd>{kindName(thread.value?.kind||candidate?.kind||'customer')}</dd></div><div><dt>სესია</dt><dd>#{thread.value?.session||1}</dd></div><div><dt>სტატუსი</dt><dd>{active?'აქტიური':'დასრულებული / ახალი'}</dd></div><div><dt>ანგარიშის ID</dt><dd title={thread.value?.ownerId||candidate?.ownerId}>{short(thread.value?.ownerId||candidate?.ownerId)}</dd></div></dl><p className="pfm-note">მხარდაჭერა დამოუკიდებელია ნაწილების შეთავაზებებისა და შეკვეთების ჩატისგან. ძველი სესიების ჩანაწერები არ იშლება.</p></div></>:<Empty message="აირჩიე დახმარების საუბარი"/>}
- />;
+ return <section className={'pfm pfa-support pfa-screen-'+screen} aria-label="ადმინისტრატორის მხარდაჭერა">
+  <aside className="pfa-inbox" aria-label="საუბრები">
+   <div className="pfa-brand">
+    <button type="button" className="pfa-app-menu" onClick={onOpenMenu} aria-label="მენიუ"><Menu size={22}/></button>
+    <span>PART<span>FLOW</span></span><Headset size={22} aria-hidden="true"/>
+   </div>
+   <InboxHead title="მხარდაჭერა" subtitle="" search={search} setSearch={setSearch} filter={filter} setFilter={setFilter}
+    filters={[[ 'all','ყველა'],['unread','წაუკითხავი'],['closed','დასრულებული']]}/>
+   <div className="pfm-items">
+    {filtered.map(t=>{
+     const summary=summaries[t.id];
+     const name=personName(t.ownerId,t.name);
+     const initials=name.trim().charAt(0).toLocaleUpperCase('ka');
+     return <ContextTarget key={t.id} actions={[
+      {label:'მხარდაჭერის გახსნა',icon:'view',run:()=>choose(t.id)},
+      {label:'ID-ის კოპირება',icon:'copy',run:()=>void navigator.clipboard?.writeText(t.id)},
+      {label:'საუბრის წაშლა',icon:'delete',danger:true,disabled:busy,run:()=>void perform(async()=>{if(window.confirm('წაიშალოს მხარდაჭერის საუბარი?')){await deleteConversation(db,'support',t.id);if(selected===t.id){setSelected('');setScreen('inbox')}}})}
+     ]}><button type="button" className={'pfm-item'+(selected===t.id?' selected':'')} onClick={()=>choose(t.id)} aria-current={selected===t.id?'true':undefined}>
+      <span className={'pfa-initial pfa-kind-'+t.kind} aria-hidden="true">{initials}</span>
+      <span className="pfm-item-main"><strong>{name}</strong><small>{summary?.preview||kindName(t.kind)}</small></span>
+      <span className="pfm-item-side"><time>{time(summary?.updatedAt?new Date(summary.updatedAt).toISOString():t.updatedAt)}</time>
+       {!!summary?.unread&&<span className="pfa-unread" aria-label={summary.unread+' წაუკითხავი შეტყობინება'}/>}
+      </span>
+     </button></ContextTarget>;
+    })}
+    {q&&extra.map(p=><button type="button" key={p.id} className="pfm-item" onClick={()=>choose(p.id)}>
+     <Avatar kind={p.kind}/><span className="pfm-item-main"><strong>{p.name}</strong><small>{kindName(p.kind)} · ახალი საუბარი</small></span><ChevronRight size={16}/>
+    </button>)}
+    {threads.error&&<p className="pfm-error" role="alert">{threads.error}</p>}
+    <div className="pfa-inbox-error">{error&&screen==='inbox'&&<p className="pfm-error" role="alert">{error}</p>}</div>
+    {!filtered.length&&!extra.length&&<Empty message={q?'შედეგი ვერ მოიძებნა':filter==='unread'?'წაუკითხავი საუბარი არ არის':'საუბარი ჯერ არ არის'}/>}
+   </div>
+  </aside>
+  <section className="pfa-thread" aria-label="გახსნილი საუბარი">
+   {selected?<><header className="pfm-thread-head pfa-thread-head">
+    <button type="button" className="pfa-back pfa-icon-button" onClick={()=>setScreen('inbox')} aria-label="საუბრების სიაში დაბრუნება"><ArrowLeft size={20}/></button>
+    <Avatar kind={thread.value?.kind||candidate?.kind||'customer'}/>
+    <div className="pfm-person"><strong>{label(thread.value)}</strong><small>{active&&<span className="pfa-online"/>}{active?'აქტიური საუბარი':thread.value?'დასრულებული საუბარი':'ახალი საუბარი'}</small></div>
+    {active&&<button type="button" className="pfa-end" onClick={()=>changeSession(false)} disabled={busy}>დასრულება</button>}
+    <button type="button" className="pfa-icon-button" onClick={()=>details.current?.showModal()} aria-label="საუბრის დეტალები"><Info size={20}/></button>
+    {thread.value&&<details className="pfa-more" ref={more} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
+     onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus()}}}>
+     <summary className="pfa-icon-button" aria-label="საუბრის მოქმედებები"><MoreVertical size={21}/></summary>
+     <div className="pfa-actions">
+      {active&&<button type="button" disabled={busy} onClick={()=>{if(more.current)more.current.open=false;changeSession(false)}}><Check size={17}/>საუბრის დასრულება</button>}
+      <button type="button" disabled={busy} onClick={()=>{if(more.current)more.current.open=false;removeSupport()}}><Trash2 size={17}/>საუბრის წაშლა</button>
+     </div>
+    </details>}
+   </header>
+   <div className="pfa-conversation">
+    <div className="pfm-messages" role="log" aria-label="მხარდაჭერის მიმოწერა" ref={log}>
+     {(thread.error||messages.error)&&<p role="alert" className="pfm-error">{thread.error||messages.error}</p>}
+     {rendered.map((m,i)=><div key={m.id} className="pfm-message-row">
+      {(i===0||rendered[i-1].session!==m.session)&&<div className="pfm-system">საუბარი #{m.session||1}</div>}
+      <div className={'pfm-bubble'+(m.senderId===uid?' mine':'')}>
+       {m.senderId===uid&&<small className="pfm-admin-label">ადმინისტრატორი</small>}
+       <p>{m.text}</p><time>{time(m.createdAt)}</time>
+      </div>
+     </div>)}
+    </div>
+    {!active&&!thread.error&&(thread.value||candidate)&&<div className="pfa-start-wrap"><div className="pfa-start">
+     <Headset size={24}/><strong>{thread.value?'საუბარი დასრულებულია':'ახალი მხარდაჭერის საუბარი'}</strong>
+     <button className="pfm-join" disabled={busy} onClick={()=>changeSession(true)}>{thread.value?'საუბრის განახლება':'საუბრის დაწყება'}</button>
+    </div></div>}
+   </div>
+   {error&&<p className="pfm-error" role="alert">{error}</p>}
+   {active&&<MessageComposer value={draft} setValue={setDraft} send={send} disabled={busy} placeholder="დაწერე შეტყობინება"/>}
+   <dialog className="pfa-details" ref={details} aria-label="საუბრის დეტალები" onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+    <div className="pfa-details-card">
+     <div className="pfm-info-head"><h3>საუბრის დეტალები</h3><button type="button" aria-label="დახურვა" onClick={()=>details.current?.close()}><X size={20}/></button></div>
+     <div className="pfm-info-body"><h3>{label(thread.value)}</h3>
+      <dl className="pfm-facts">
+       <div><dt>ტიპი</dt><dd>{kindName(thread.value?.kind||candidate?.kind||'customer')}</dd></div>
+       <div><dt>სესია</dt><dd>#{thread.value?.session||1}</dd></div>
+       <div><dt>სტატუსი</dt><dd>{active?'აქტიური':thread.value?'დასრულებული':'ახალი'}</dd></div>
+       <div><dt>ანგარიშის ID</dt><dd title={thread.value?.ownerId||candidate?.ownerId}>{short(thread.value?.ownerId||candidate?.ownerId)}</dd></div>
+      </dl>
+     </div>
+    </div>
+   </dialog>
+   </>:<Empty message="აირჩიე საუბარი ან მოძებნე ადრესატი"/>}
+  </section>
+ </section>;
 }
