@@ -2,14 +2,17 @@ import {useState} from 'react';
 import {Trash2,Info} from 'lucide-react';
 import {batchEndpoint,batchApi} from './batch-api';
 
+import {deleteConversation} from './delete-conversation.mjs';
 import {mutate} from './data';
+import {db} from './firebase';
 
 const labels:any={account:'ანგარიში',request:'მოთხოვნა',offer:'შეთავაზება',order:'შეკვეთა',shop:'მაღაზია',service:'ავტოსერვისი',serviceOrder:'ავტოსერვისის შეკვეთა',driver:'ევაკუატორის პროფილი',towRequest:'ევაკუატორის გამოძახება'};
 export function DeleteControl({targetType,targetId,label,parentId,admin=false,disabled=false,onDeleted}:any){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const title=label||labels[targetType]||'ჩანაწერი';
- const directOrder=!batchEndpoint&&admin&&targetType==='order';
- if(!batchEndpoint&&!directOrder)return <span className="pf-delete-control">
+ const directOrder=admin&&targetType==='order';
+ const directSupport=admin&&targetType==='support';
+ if(!batchEndpoint&&!directOrder&&!directSupport)return <span className="pf-delete-control">
   <button type="button" className="secondary" aria-expanded={!!error} onClick={()=>setError(error?'':'წაშლის სერვისი ჯერ არ არის ჩართული.')}><Info size={15}/>წაშლა მიუწვდომელია</button>
   {error&&<small role="status">{error}</small>}
  </span>;
@@ -19,7 +22,7 @@ export function DeleteControl({targetType,targetId,label,parentId,admin=false,di
   const confirmation=window.prompt('წაშლის დასადასტურებლად აკრიფე ზუსტად: DELETE '+targetId);
   if(confirmation!==('DELETE '+targetId))return;
   setBusy(true);setError('');
-  try{if(directOrder)await mutate({action:"deleteRequest",id:targetId});else await batchApi(admin?'admin-delete':'owned-delete',{targetType,targetId,parentId,confirmation});onDeleted?.()}
+  try{if(directOrder)await mutate({action:"deleteRequest",id:targetId});else if(directSupport)await deleteConversation(db,'support',targetId);else await batchApi(admin?'admin-delete':'owned-delete',{targetType,targetId,parentId,confirmation});onDeleted?.()}
   catch(e:any){setError(e?.message||'წაშლა ვერ შესრულდა');window.dispatchEvent(new Event('pf-deletion-jobs-changed'))}
   finally{setBusy(false)}
  }

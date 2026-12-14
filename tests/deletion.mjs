@@ -2,6 +2,7 @@ import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/rules-unit-testing';
 import {doc,setDoc,getDoc,getDocs,collection,query,where,deleteDoc,updateDoc,Timestamp,serverTimestamp,writeBatch} from 'firebase/firestore';
+import {deleteConversation} from '../src/delete-conversation.mjs';
 import {deleteRequestFully} from '../src/delete-request.mjs';
 import {sendMessage,changeOrder} from '../src/commerce.mjs';
 import {subscribePanelData} from '../src/live-data.mjs';
@@ -28,6 +29,27 @@ try{
    await setDoc(doc(d,'pf_archives',uid,'panels',panel,'items','requests_keep'),{type:'requests',targetId:'keep',label:'keep label',createdAt:now});
   }
  });
+ await env.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();
+  await setDoc(doc(db,'pf_support_threads','buyer'),{ownerId:'buyer',kind:'customer',status:'open',session:1,createdAt:now,updatedAt:now});
+  await setDoc(doc(db,'pf_support_threads','shop_shop'),{ownerId:'shop',kind:'shop',status:'open',session:1,createdAt:now,updatedAt:now});
+  const batch=writeBatch(db);
+  for(let i=0;i<85;i++)batch.set(doc(db,'pf_support_threads','buyer','messages',String(i)),{senderId:'buyer',text:'Support message',session:1,createdAt:now});
+  batch.set(doc(db,'pf_messages','keep_chat'),{requestId:'keep',offerId:'keep_shop',ownerId:'buyer',shopId:'shop',text:'Separate chat',createdAt:now});
+  await batch.commit();
+ });
+ await assertFails(deleteConversation(buyer,'support','buyer'));
+ await assertFails(deleteConversation(admin,'support','buyer'));
+ await assertFails(deleteDoc(doc(sa,'pf_support_threads','buyer')));
+ await assertSucceeds(deleteConversation(sa,'support','buyer'));
+ await assertSucceeds(deleteConversation(sa,'support','buyer'));
+ assert.equal((await getDoc(doc(sa,'pf_support_threads','buyer'))).exists(),false);
+ assert.equal((await getDocs(collection(sa,'pf_support_threads','buyer','messages'))).size,0);
+ assert.equal((await getDoc(doc(sa,'pf_support_threads','shop_shop'))).exists(),true);
+ await assertSucceeds(deleteConversation(sa,'chat','keep_shop'));
+ assert.equal((await getDoc(doc(sa,'pf_messages','keep_chat'))).exists(),false);
+ assert.equal((await getDoc(doc(sa,'pf_offers','keep_shop'))).exists(),true);
+ assert.equal((await getDoc(doc(sa,'pf_messages','m0'))).exists(),true);
  for(const d of [sa,admin,buyer,shop,anon])await assertFails(deleteDoc(doc(d,'pf_requests','r'))); // lock required even for superadmin
  const lock={requestedBy:'sa',status:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
  for(const d of [admin,buyer,shop,anon])await assertFails(setDoc(doc(d,'pf_deletions','r'),lock));

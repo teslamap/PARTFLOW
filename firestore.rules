@@ -268,9 +268,9 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       );
     }
     match /pf_messages/{id} {
-      allow read: if flag('chat','ON') && signed() && (admin() || participant(resource.data) || (resource.data.recipientId==request.auth.uid&&!(resource.data.shopId==request.auth.uid&&shopIdentityDeletionPending(request.auth.uid))));
+      allow read: if superadmin() || flag('chat','ON') && signed() && (admin() || participant(resource.data) || (resource.data.recipientId==request.auth.uid&&!(resource.data.shopId==request.auth.uid&&shopIdentityDeletionPending(request.auth.uid))));
       allow create: if flag('chat','ON') && signed() && validMessage(request.resource.data) && chatOpen(request.resource.data) && messageOffer(request.resource.data,id) && getAfter(/databases/$(database)/documents/pf_chat_activity/$(request.resource.data.offerId)).data.lastMessageId==id;
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validActivity(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','createdAt','updatedAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','createdAt','updatedAt']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.lastMessageId,128) && text(d.lastSenderId,128) && text(d.lastText,2000) && d.lastKind in ['message','admin','admin_join'] && d.customerReplied is bool && d.shopReplied is bool && d.version is int && d.version>0 && d.version<1000000000 && d.createdAt is timestamp && d.updatedAt==request.time;}
     function activityMessage(d,previous){
@@ -282,14 +282,14 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow list: if flag('chat','ON') && signed() && (admin()||participant(resource.data));
       allow create: if flag('chat','ON') && signed() && validActivity(request.resource.data) && id==request.resource.data.offerId && offerFields(request.resource.data) && chatOpen(request.resource.data) && request.resource.data.version==1 && request.resource.data.createdAt==request.time && activityMessage(request.resource.data,{});
       allow update: if flag('chat','ON') && signed() && validActivity(request.resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastMessageId','lastSenderId','lastText','lastKind','customerReplied','shopReplied','version','updatedAt']) && request.resource.data.version==resource.data.version+1 && chatOpen(resource.data) && activityMessage(request.resource.data,resource.data);
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validParticipation(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','adminId','adminName','messageId','createdAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','adminId','adminName','messageId','createdAt']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.adminId,128) && text(d.adminName,100) && text(d.messageId,128) && d.createdAt==request.time;}
     match /pf_chat_admins/{id} {
       allow get: if signed() && (admin()||participant(resource.data));
       allow list: if signed() && (admin()||participant(resource.data));
       allow create: if admin() && validParticipation(request.resource.data) && id==request.resource.data.offerId+'_'+request.auth.uid && request.resource.data.adminId==request.auth.uid && request.resource.data.adminName==get(/databases/$(database)/documents/pf_members/$(request.auth.uid)).data.name && offerFields(request.resource.data) && chatOpen(request.resource.data) && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.kind=='admin_join' && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.senderId==request.auth.uid && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.offerId==request.resource.data.offerId && getAfter(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId)).data.createdAt==request.time && !exists(/databases/$(database)/documents/pf_messages/$(request.resource.data.messageId));
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     function validConfirmation(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','price','condition','delivery','note','status','version','createdAt','updatedAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','price','serviceAvailable','servicePrice','condition','delivery','note','status','version','createdAt','updatedAt','customerMessageId','shopMessageId']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && d.price is number && d.price>0 && d.price<=1000000 && (!d.keys().hasAny(['serviceAvailable','servicePrice']) || (d.keys().hasAll(['serviceAvailable','servicePrice']) && d.serviceAvailable is bool && d.servicePrice is number && d.servicePrice>=0 && d.servicePrice<=1000000 && (d.serviceAvailable || d.servicePrice==0))) && d.condition in ['ახალი','მეორადი'] && text(d.delivery,120) && text(d.note,1000) && d.status in ['pending','accepted','declined','withdrawn'] && d.version is int && d.version>0 && d.version<1000000 && d.createdAt is timestamp && d.updatedAt==request.time && ((!d.keys().hasAny(['customerMessageId','shopMessageId']))||(text(d.customerMessageId,128)&&text(d.shopMessageId,128)));}
     function legacyConversation(d){let c=get(/databases/$(database)/documents/pf_messages/$(d.customerMessageId)).data;let s=get(/databases/$(database)/documents/pf_messages/$(d.shopMessageId)).data;return c.offerId==d.offerId&&s.offerId==d.offerId&&c.senderId==d.ownerId&&s.senderId==d.shopId&&c.get('kind','message')=='message'&&s.get('kind','message')=='message';}
@@ -300,7 +300,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow list: if signed() && (admin()||participant(resource.data));
       allow create: if validConfirmation(request.resource.data) && id==request.resource.data.offerId && request.resource.data.version==1 && request.resource.data.createdAt==request.time && confirmationStart(request.resource.data);
       allow update: if validConfirmation(request.resource.data) && (confirmationAnswer(resource.data,request.resource.data)||(resource.data.status in ['declined','withdrawn'] && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['price','serviceAvailable','servicePrice','condition','delivery','note','status','version','updatedAt','customerMessageId','shopMessageId']) && request.resource.data.version==resource.data.version+1 && confirmationStart(request.resource.data)));
-      allow delete: if deletingBySuperadmin(resource.data.requestId);
+      allow delete: if deletingBySuperadmin(resource.data.requestId) || (superadmin() && chatDeletionPending(resource.data.offerId));
     }
     match /pf_chat_reads/{uid}/threads/{offerId} {
       allow read,delete: if isOwner(uid);
@@ -331,6 +331,14 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow read: if superadmin();
       allow create: if superadmin() && request.resource.data.keys().hasAll(['action','revision','actorId','before','after','createdAt']) && request.resource.data.keys().hasOnly(['action','revision','actorId','before','after','createdAt']) && request.resource.data.action in ['update','rollback'] && request.resource.data.revision is int && request.resource.data.actorId == request.auth.uid && request.resource.data.before is map && request.resource.data.after is map && id==string(request.resource.data.revision) && getAfter(/databases/$(database)/documents/pf_settings/control).data.revision==request.resource.data.revision && getAfter(/databases/$(database)/documents/pf_settings/control).data.flags==request.resource.data.after.flags && request.resource.data.createdAt == request.time;
       allow update,delete: if false;
+    }
+    match /pf_admin_deletion_jobs/{id} {
+      allow get: if superadmin() && id.matches('(support|chat)_.+');
+      allow create: if superadmin() && id.matches('(support|chat)_.+')
+        && request.resource.data.keys().hasOnly(['status','token','createdAt'])
+        && request.resource.data.status=='pending' && text(request.resource.data.token,36)
+        && request.resource.data.createdAt==request.time;
+      allow delete: if superadmin() && id.matches('(support|chat)_.+') && resource.data.status=='pending';
     }
     match /pf_deletions/{id} {
       allow read: if superadmin();
@@ -373,12 +381,12 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow list: if supportAccess();
       allow create: if !supportDeletionPending(threadId) && signed() && (superadmin() || request.resource.data.ownerId==request.auth.uid) && request.resource.data.keys().hasOnly(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.keys().hasAll(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.ownerId is string && request.resource.data.kind in ['customer','shop','driver'] && supportTarget(request.resource.data) && request.resource.data.status=='open' && request.resource.data.session==1 && request.resource.data.createdAt==request.time && request.resource.data.updatedAt==request.time;
       allow update: if !supportDeletionPending(threadId) && supportAccess() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','session','updatedAt']) && request.resource.data.updatedAt==request.time && request.resource.data.session is int && request.resource.data.session>=1 && request.resource.data.session<=100000 && ((resource.data.get('status','closed')=='open' && request.resource.data.status=='closed' && request.resource.data.session==resource.data.get('session',1)) || (resource.data.get('status','closed')!='open' && request.resource.data.status=='open' && request.resource.data.session==resource.data.get('session',0)+1));
-      allow delete: if false;
+      allow delete: if superadmin() && supportDeletionPending(threadId);
       match /messages/{id} {
         function parent(){return get(/databases/$(database)/documents/pf_support_threads/$(threadId)).data;}
         allow read: if signed() && (superadmin() || parent().ownerId==request.auth.uid);
         allow create: if !supportDeletionPending(threadId) && signed() && (superadmin() || parent().ownerId==request.auth.uid) && parent().get('status','closed')=='open' && request.resource.data.keys().hasOnly(['senderId','text','createdAt','session']) && request.resource.data.keys().hasAll(['senderId','text','createdAt','session']) && request.resource.data.senderId==request.auth.uid && request.resource.data.session==parent().session && text(request.resource.data.text,2000) && request.resource.data.createdAt==request.time;
-        allow update,delete: if false;
+        allow delete: if superadmin() && supportDeletionPending(threadId);
       }
     }
     // Marketplace extensions: no stock, inventory, automated offers or payment data.
