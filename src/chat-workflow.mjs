@@ -12,7 +12,7 @@ export async function writeChatMessage(db,uid,offerId,text,{admin=false,join=fal
   if(chatClosed(request.data(),offerId))throw Error('ეს ჩატი დახურულია. ისტორია შენარჩუნებულია.');
   let profile,participation;
   if(admin){profile=await tx.get(ref(db,'members',uid));participation=await tx.get(joinRef);if(!['admin','superadmin'].includes(profile.data()?.role))throw Error('ადმინისტრატორის უფლება აუცილებელია');if(join&&participation.exists())return;if(!join&&!participation.exists())throw Error('ჯერ შემოუერთდი ჩატს');}
-  else if(![o.ownerId,o.shopId].includes(uid))throw Error('წვდომა შეზღუდულია');
+  else if(o.shopId!==uid)throw Error('დამატებითი ნაწილის ბარათის გაგზავნა მხოლოდ მაღაზიას შეუძლია');
   const now=serverTimestamp(),before=activity.data(),value={offerId,requestId:o.requestId,ownerId:o.ownerId,shopId:o.shopId,senderId:uid,recipientId:uid===o.ownerId?o.shopId:o.ownerId,text:text.trim(),createdAt:now};
   if(admin){value.kind=join?'admin_join':'admin';value.senderName=profile.data().name;value.recipientIds=[o.ownerId,o.shopId]}
   if(join)tx.set(joinRef,{offerId,requestId:o.requestId,ownerId:o.ownerId,shopId:o.shopId,adminId:uid,adminName:profile.data().name,messageId:message.id,createdAt:now});

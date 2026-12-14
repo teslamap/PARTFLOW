@@ -50,7 +50,9 @@ try{
  await assert.rejects(createChatCard(shop,'shop','r_shop',{part:'ტესტი',price:50,condition:'ახალი',delivery:'მიწოდება',note:'აღწერა'}));
  await assert.rejects(confirmOrder(buyer,'buyer','r_shop',1)); // stale card
  await assertSucceeds(confirmOrder(buyer,'buyer','r_shop',2));
+ await assert.rejects(createChatCard(buyer,'buyer','r_shop',{part:'უკანა ფარი',price:120,condition:'მეორადი',delivery:'თბილისში',note:'ხელით შევსებული აღწერა'}));
  await assertSucceeds(createChatCard(shop,'shop','r_shop',{part:'უკანა ფარი',price:120,condition:'მეორადი',delivery:'თბილისში',note:'ხელით შევსებული აღწერა'}));
+ await assertFails(setDoc(doc(buyer,'pf_chat_cards','customer-add'),{offerId:'r_shop',requestId:'r',ownerId:'buyer',shopId:'shop',senderId:'buyer',part:'უკანა ფარი',price:120,condition:'მეორადი',delivery:'თბილისში',note:'ხელით შევსებული აღწერა',status:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
  const addOn=await getDocs(query(collection(buyer,'pf_chat_cards'),where('offerId','==','r_shop'),where('ownerId','==','buyer')));assert.equal(addOn.size,1);assert.equal(addOn.docs[0].data().part,'უკანა ფარი');
  await assertFails(updateDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id),{price:1,updatedAt:serverTimestamp()}));
  await assertFails(getDocs(query(collection(wrong,'pf_chat_cards'),where('offerId','==','r_shop'))));
