@@ -98,7 +98,7 @@ function Thread({offer:o,request:r,uid,user,admin,isShop,summary,card,back,activ
  const scope=admin?[]:[where(isShop?'shopId':'ownerId','==',uid)];
  const filters=[where('offerId','==',o.id),...scope,orderBy('createdAt','desc')];
  const admins=useRows(['pf_chat_admins'],[where('offerId','==',o.id),...scope,orderBy('createdAt','asc')],o.id+':'+admin+':admins',active);
- const extraCards=useRows(['pf_chat_cards'],[where('offerId','==',o.id),...scope,orderBy('createdAt','asc')],o.id+':'+admin+':'+isShop+':cards',active);
+ const extraCards=useRows(['pf_chat_cards'],[where('offerId','==',o.id),...scope,orderBy('createdAt','asc'),limit(300)],o.id+':'+admin+':'+isShop+':cards',active);
  const [messages,setMessages]=useState<Row[]>([]),[older,setOlder]=useState<Row[]>([]),[cursor,setCursor]=useState<any>(null),[olderCursor,setOlderCursor]=useState<any>(null),[more,setMore]=useState(false),[loadingOld,setLoadingOld]=useState(false);
  const [text,setText]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[showTerms,setShowTerms]=useState(false),[showPartCard,setShowPartCard]=useState(false),[serviceQuote,setServiceQuote]=useState(Boolean(o.serviceAvailable));
  const log=useRef<HTMLDivElement>(null),previousLive=useRef<Row[]>([]),loadedOlder=useRef(false),pendingReceipts=useRef(new Set<string>());
