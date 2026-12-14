@@ -333,12 +333,12 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow update,delete: if false;
     }
     match /pf_admin_deletion_jobs/{id} {
-      allow get: if superadmin() && id.matches('(support|chat|towRequest)_.+');
-      allow create: if superadmin() && id.matches('(support|chat|towRequest)_.+')
+      allow get: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+');
+      allow create: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+')
         && request.resource.data.keys().hasOnly(['status','token','createdAt'])
         && request.resource.data.status=='pending' && text(request.resource.data.token,36)
         && request.resource.data.createdAt==request.time;
-      allow delete: if superadmin() && id.matches('(support|chat|towRequest)_.+') && resource.data.status=='pending';
+      allow delete: if superadmin() && id.matches('(support|chat|towRequest|driver)_.+') && resource.data.status=='pending';
     }
     match /pf_deletions/{id} {
       allow read: if superadmin();
@@ -358,7 +358,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       allow list: if admin();
       allow create: if signed() && !driverDeletionPending(uid) && request.auth.uid==uid && validTowDriver(request.resource.data) && request.resource.data.ownerId==uid && request.resource.data.status=='pending' && !request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
       allow update: if signed() && !driverDeletionPending(uid) && validTowDriver(request.resource.data) && request.resource.data.ownerId==resource.data.ownerId && ((request.auth.uid==uid && resource.data.status in ['pending','rejected'] && request.resource.data.status=='pending' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','city','truck','status','updatedAt']) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','phone','city','truck','status','updatedAt'])) || (admin() && request.auth.uid!=uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])) || (superadmin() && request.auth.uid!=uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride','updatedAt']) && (request.resource.data.get('packageId',null)==null || (request.resource.data.packageId is string && exists(/databases/$(database)/documents/pf_packages/$(request.resource.data.packageId))))));
-      allow delete: if false;
+      allow delete: if superadmin() && adminDeletionPending('driver',uid);
     }
     match /pf_tow_requests/{id} {
       allow read: if signed() && (resource.data.ownerId==request.auth.uid || (resource.data.driverId==request.auth.uid&&!driverDeletionPending(request.auth.uid)) || admin() || towEligible(resource.data));
@@ -372,6 +372,11 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
         ))
         || (approvedTowDriver() && resource.data.driverId==request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt']) && ((resource.data.status=='confirmed' && request.resource.data.status=='en_route') || (resource.data.status=='en_route' && request.resource.data.status=='transporting')))
       );
+      allow update: if superadmin() && resource.data.driverId is string && adminDeletionPending('driver',resource.data.driverId)
+        && resource.data.status in ['completed','cancelled']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['driverId','driverName','driverPhone','updatedAt'])
+        && request.resource.data.driverId==null && request.resource.data.driverName==null
+        && request.resource.data.driverPhone==null && request.resource.data.updatedAt==request.time;
       allow delete: if superadmin() && towRequestDeletionPending(id);
     }
     // Legacy towing records and delivery receipts are removed only for a locked request.
@@ -383,7 +388,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     }
     match /pf_support_threads/{threadId} {
       function supportAccess(){return signed() && (superadmin() || resource.data.ownerId==request.auth.uid);}
-      function supportTarget(d){return (d.kind=='customer' && threadId==d.ownerId && exists(/databases/$(database)/documents/pf_members/$(d.ownerId))) || (d.kind=='shop' && threadId=='shop_'+d.ownerId && exists(/databases/$(database)/documents/pf_shops/$(d.ownerId))) || (d.kind=='driver' && threadId=='driver_'+d.ownerId && exists(/databases/$(database)/documents/pf_tow_drivers/$(d.ownerId)));}
+      function supportTarget(d){return (d.kind=='customer' && threadId==d.ownerId && exists(/databases/$(database)/documents/pf_members/$(d.ownerId))) || (d.kind=='shop' && threadId=='shop_'+d.ownerId && exists(/databases/$(database)/documents/pf_shops/$(d.ownerId))) || (d.kind=='driver' && threadId=='driver_'+d.ownerId && !driverDeletionPending(d.ownerId) && exists(/databases/$(database)/documents/pf_tow_drivers/$(d.ownerId)));}
       allow get: if signed() && (superadmin() || threadId==request.auth.uid || threadId=='shop_'+request.auth.uid || threadId=='driver_'+request.auth.uid);
       allow list: if supportAccess();
       allow create: if !supportDeletionPending(threadId) && signed() && (superadmin() || request.resource.data.ownerId==request.auth.uid) && request.resource.data.keys().hasOnly(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.keys().hasAll(['ownerId','kind','createdAt','updatedAt','status','session']) && request.resource.data.ownerId is string && request.resource.data.kind in ['customer','shop','driver'] && supportTarget(request.resource.data) && request.resource.data.status=='open' && request.resource.data.session==1 && request.resource.data.createdAt==request.time && request.resource.data.updatedAt==request.time;

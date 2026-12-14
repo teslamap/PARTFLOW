@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/rules-unit-testing';
 import {doc,setDoc,updateDoc,getDoc,getDocs,collection,query,where,serverTimestamp,Timestamp,deleteDoc,deleteField} from 'firebase/firestore';
 import {applyTowDriver,createTowRequest,claimTow,towAction} from '../src/towing.mjs';
-import {deleteTowRequest} from '../src/delete-conversation.mjs';
+import {deleteTowRequest,deleteTowDriver} from '../src/delete-conversation.mjs';
 const env=await initializeTestEnvironment({projectId:'demo-partflow',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync('firestore.rules','utf8')}});
 const db=uid=>env.authenticatedContext(uid,{email:uid+'@example.com',email_verified:true}).firestore();
 const alice=db('alice'),bob=db('bob'),carol=db('carol'),other=db('other'),admin=db('admin'),anon=env.unauthenticatedContext().firestore();
@@ -105,6 +105,23 @@ try{
  for(const patch of [{ownerId:'bob'},{createdAt:Timestamp.fromMillis(1)},{origin:''},{location:{lat:41,lng:41,history:[]}},{scope:'all'},{notes:'x'.repeat(1001)},{extra:true},{mode:'intercity',location:null,pickupAt:Timestamp.fromMillis(1),scope:'all'}])await assertFails(setDoc(rr(alice,'invalid'),{...original,scope:'city',expandedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp(),...patch}));
  await assertFails(setDoc(rr(anon,'anon'),{...original,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
  await assertFails(setDoc(dr(anon,'anon'),{ownerId:'anon',name:'n',phone:'+995555123456',city:'ბათუმი',truck:'Tow',status:'pending',updatedAt:serverTimestamp()}));
+ await assertFails(deleteTowDriver(alice,'other'));
+ await assertFails(deleteDoc(dr(admin,'other')));
+ await assert.rejects(deleteTowDriver(admin,'other'),/აქტიური გამოძახება/);
+ assert.equal((await getDoc(dr(admin,'other'))).exists(),true);
+ await assertSucceeds(towAction(alice,national,'alice','cancel'));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  await setDoc(doc(d,'pf_support_threads','driver_other'),{ownerId:'other',kind:'driver',status:'open',session:1,createdAt:Timestamp.now(),updatedAt:Timestamp.now()});
+  await setDoc(doc(d,'pf_support_threads','driver_other','messages','one'),{senderId:'other',text:'Test',session:1,createdAt:Timestamp.now()});
+ });
+ await assertSucceeds(deleteTowDriver(admin,'other'));
+ await assertSucceeds(deleteTowDriver(admin,'other'));
+ assert.equal((await getDoc(dr(admin,'other'))).exists(),false);
+ assert.equal((await getDoc(rr(alice,national))).data().driverId,null);
+ assert.equal((await getDoc(rr(alice,national))).data().status,'cancelled');
+ assert.equal((await getDoc(doc(admin,'pf_support_threads','driver_other'))).exists(),false);
+ assert.equal((await getDocs(collection(admin,'pf_support_threads','driver_other','messages'))).size,0);
  console.log('Towing rules: routing, queries, first-claim concurrency, consent, state transitions and adversarial validation passed');
 }finally{await env.cleanup()}
 
