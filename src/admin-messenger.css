@@ -163,3 +163,42 @@
   .pfa-support .pfa-thread-head { padding-top: max(8px,env(safe-area-inset-top)); }
   .pfa-support .pfm-person strong { font-size: 13px; }
 }
+
+
+/* Marketplace administrator chat shares the full-height inbox and mobile thread layout. */
+.pfa-chat {
+  --pfm-border: #eadfd2;
+  --pfm-canvas: #faf3e8;
+  --pfm-muted: #635d57;
+  --pfa-action: #a74409;
+  display: grid;
+  grid-template-columns: clamp(255px, 24vw, 340px) minmax(0,1fr);
+  height: 100%; min-height: 0; max-width: none; margin: 0; overflow: hidden;
+}
+.pfa-chat .pfa-thread { background-color: var(--pfm-canvas); background-image: radial-gradient(#6f4b2517 .65px,transparent .8px); background-size: 11px 11px; }
+.pfa-chat .pfa-thread-head { min-height: 63px; height: auto; position: relative; top: auto; z-index: 2; justify-content: initial; padding: 8px 12px; gap: 8px; }
+.pfa-chat .pfa-icon-button { display: inline-grid; place-items: center; width: 42px; height: 44px; flex: none; border: 0; border-radius: 10px; padding: 0; background: transparent; color: var(--pfm-ink); cursor: pointer; }
+.pfa-chat .pfa-icon-button:hover { background: #f4eee6; }
+.pfa-chat .pfa-back { display: none; }
+.pfa-chat .pfm-request-strip { flex: none; min-height: 65px; border-radius: 0; padding-inline: 16px; }
+.pfa-chat .pfa-conversation { flex: 1; display: flex; min-height: 0; position: relative; }
+.pfa-chat .pfm-messages { width: 100%; min-height: 0; overflow: auto; padding: 15px clamp(10px,3vw,36px); background: transparent; }
+.pfa-chat .pfm-messages::before { content: ""; flex: 1; }
+.pfa-chat .pfm-bubble { background: #fff; color: var(--pfm-ink); }
+.pfa-chat .pfm-bubble.mine { background: #ffd1ab; color: #352416; }
+.pfa-chat .pfm-bubble.mine time,.pfa-chat .pfm-bubble.mine .pfm-admin-label { color: #61412b; }
+.pfa-chat .pfm-bubble p { font-size: 14px; }
+.pfa-chat .pfm-compose { background: var(--pfm-canvas); border: 0; padding: 5px 12px calc(9px + env(safe-area-inset-bottom)); }
+.pfa-chat .pfm-compose form { padding: 4px 5px 4px 9px; border: 1px solid var(--pfm-border); border-radius: 25px; background: #fff; }
+.pfa-chat .pfm-compose textarea { background: #fff; border: 0; font-size: 16px; }
+.pfa-chat .pfm-compose button { background: var(--pfa-action); color: #fff; border-radius: 50%; }
+.pfa-chat .pfm-locked { background: #fff; }
+@media (max-width:720px) {
+  .pfa-chat { grid-template-columns: minmax(0,1fr); }
+  .pfa-chat .pfa-back,.pfa-chat .pfa-app-menu { display: inline-grid; }
+  .pfa-chat.pfa-screen-inbox .pfa-thread,.pfa-chat.pfa-screen-thread .pfa-inbox { display: none; }
+  .pfa-chat .pfa-inbox { border: 0; }
+  .pfa-chat .pfa-thread-head { padding-top: max(8px,env(safe-area-inset-top)); }
+  .pfa-chat .pfm-person strong { font-size: 13px; }
+  .pfa-chat .pfm-messages { padding: 15px 13px; }
+}
