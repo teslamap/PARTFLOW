@@ -97,36 +97,20 @@
 .tow-stats-period{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:14px 0 10px;padding:4px;background:#f1f4f6;border-radius:10px}.tow-stats-period button{min-height:36px;border:0;border-radius:8px;background:transparent;color:#667382;font-size:10px}.tow-stats-period button.selected{background:#fff;color:#bd6538;box-shadow:0 1px 5px #14233212;font-weight:700}
 .tow-stats-dates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.tow-stats-dates label{display:grid;gap:5px;color:#788592;font-size:10px}.tow-stats-dates input{min-width:0;min-height:40px;padding:7px;border:1px solid #e1e6eb;border-radius:8px;background:#fff;color:#273646;font:inherit;font-size:11px}
 .tow-stats-list{display:grid;gap:2px;max-height:28dvh;overflow:auto}.tow-stats-list>article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid #eef1f3}.tow-stats-list>article span{min-width:0;display:grid;gap:3px}.tow-stats-list>article b{font-size:11px}.tow-stats-list>article small{font-size:9px;color:#8b97a2}.tow-stats-list>article>strong{font-size:12px;white-space:nowrap;color:#bd6538}.tow-stats-list>p{padding:8px 2px;text-align:center;color:#8b97a2;font-size:11px}.tow-stats-footnote{display:block;margin-top:10px;color:#8995a1;font-size:9px;line-height:1.5}
-.tow-map-menu-layer{position:absolute;z-index:20;inset:0}.tow-map-menu-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#101c28a8}.tow-map-menu{position:absolute;top:0;bottom:0;left:0;width:min(300px,86vw);padding:calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));background:#fff;box-shadow:10px 0 35px #101c2830;display:flex;flex-direction:column;gap:5px;animation:tow-menu-in .18s ease-out}.tow-map-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 5px 17px;margin-bottom:10px;border-bottom:1px solid #e9edf0}.tow-map-menu-head>div{display:grid;gap:5px}.tow-map-menu-head b{font-size:17px;letter-spacing:-.3px}.tow-map-menu-head small{font-size:10px;color:#81909d}.tow-map-menu>button{min-height:48px;border:0;border-radius:10px;background:#fff;color:#344656;display:flex;align-items:center;gap:12px;text-align:left;padding:0 12px;font-size:12px}.tow-map-menu>button:hover{background:#f3f6f8}.tow-map-menu>button svg{color:#bd6538}.tow-map-menu-footer{margin-top:auto;padding:14px 10px;border-top:1px solid #e9edf0;color:#7f8c98;font-size:10px}
+.tow-map-menu-layer{position:fixed;z-index:1100;inset:0}.tow-map-menu-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#101c28a8}.tow-map-menu{position:absolute;top:0;bottom:0;left:0;width:min(300px,86vw);overflow-y:auto;padding:calc(16px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));background:#fff;box-shadow:10px 0 35px #101c2830;display:flex;flex-direction:column;gap:5px;animation:tow-menu-in .18s ease-out}.tow-map-menu-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 5px 17px;margin-bottom:10px;border-bottom:1px solid #e9edf0}.tow-map-menu-head>div{display:grid;gap:5px}.tow-map-menu-head b{font-size:17px;letter-spacing:-.3px}.tow-map-menu-head small{font-size:10px;color:#81909d}.tow-map-menu>button{min-height:48px;border:0;border-radius:10px;background:#fff;color:#344656;display:flex;align-items:center;gap:12px;text-align:left;padding:0 12px;font-size:12px;flex-shrink:0}.tow-map-menu>button:hover{background:#f3f6f8}.tow-map-menu>button svg{color:#bd6538}.tow-map-menu-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;padding:14px 10px;border-top:1px solid #e9edf0;color:#7f8c98;font-size:10px}
 .tow-map-profile{z-index:8}.tow-profile-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.tow-profile-head b{font-size:13px}
 @keyframes tow-menu-in{from{transform:translateX(-14px);opacity:.7}to{transform:translateX(0);opacity:1}}
 @media(max-width:360px){.tow-map-topbar{grid-template-columns:minmax(38px,1fr) minmax(100px,156px) minmax(38px,1fr);gap:5px;padding:7px}.tow-map-topbar .tow-map-menu-button{width:38px;height:38px}.tow-map-topbar .tow-weekly-notch{padding-left:8px;padding-right:8px}.tow-weekly-notch small{font-size:8px}.tow-weekly-notch strong{font-size:13px}}
 
 /* Towing workspace theme: light by default, shared with the support page. */
 .tow-app-theme{min-height:100vh;background:#f6f7f9;color:#202733;transition:background-color .2s,color .2s}
-.tow-app-theme .sidebar{background:#fff;color:#536171;border-right:1px solid #e7ebef;box-shadow:3px 0 18px #17243208}
-.tow-app-theme .sidebar .logo{color:#182432}
-.tow-app-theme .sidebar .workspace-label,.tow-app-theme .sidebar .nav-label{color:#8793a0}
-.tow-app-theme .sidebar .role-switch{background:#f6f8fa;border-color:#e4e9ed;color:#344454}
-.tow-app-theme .sidebar .nav-item{color:#536171}
-.tow-app-theme .sidebar .nav-item:hover:not(.active){background:#f1f4f6;color:#253442}
-.tow-app-theme .sidebar .profile{border-top-color:#e6eaee}
-.tow-app-theme .sidebar .profile b{color:#273645}
-.tow-app-theme .tow-theme-toggle{color:inherit}
 .tow-app-theme main{background:#f6f7f9}
-.tow-app-theme main>header{background:#fff;border-bottom:1px solid #e9edf0;color:#344454}
+.tow-app-theme .tow-page-header{background:#fff;border-bottom:1px solid #e9edf0;color:#344454}
+.tow-page-header .tow-page-menu-button{width:40px;height:40px;flex-shrink:0;border-radius:50%;border:1px solid currentColor}
 .tow-app-theme .content{min-height:calc(100vh - 60px)}
 .tow-app-theme.tow-theme-dark{background:#111923;color:#e4eaf0}
 .tow-app-theme.tow-theme-dark main,.tow-app-theme.tow-theme-dark .content{background:#111923;color:#e4eaf0}
 .tow-app-theme.tow-theme-dark main>header{background:#151f2b;border-bottom-color:#263342;color:#e4eaf0}
-.tow-app-theme.tow-theme-dark .sidebar{background:#151f2b;color:#b9c4cf;border-right-color:#263342;box-shadow:3px 0 18px #0003}
-.tow-app-theme.tow-theme-dark .sidebar .logo,.tow-app-theme.tow-theme-dark .sidebar .profile b{color:#f2f5f7}
-.tow-app-theme.tow-theme-dark .sidebar .workspace-label,.tow-app-theme.tow-theme-dark .sidebar .nav-label,.tow-app-theme.tow-theme-dark .sidebar .profile small{color:#96a3af}
-.tow-app-theme.tow-theme-dark .sidebar .role-switch{background:#202c39;border-color:#344250;color:#e1e8ee}
-.tow-app-theme.tow-theme-dark .sidebar .nav-item{color:#c2ccd5}
-.tow-app-theme.tow-theme-dark .sidebar .nav-item:hover:not(.active){background:#202c39;color:#fff}
-.tow-app-theme.tow-theme-dark .sidebar .profile{border-top-color:#34414d}
-.tow-app-theme.tow-theme-dark .sidebar .profile>button{color:#d7e0e7}
 .tow-app-theme.tow-theme-dark .commerce,.tow-app-theme.tow-theme-dark .panel{background:#192431;border-color:#2a3846;color:#e4eaf0;box-shadow:0 14px 42px #0002}
 .tow-app-theme.tow-theme-dark .commerce{--chat-ink:#e4eaf0;--chat-line:#354452;--chat-surface:#192431;--chat-soft:#222f3c}
 .tow-app-theme.tow-theme-dark .commerce button{background:#222f3c;border-color:#354452;color:#e1e8ee}
@@ -152,12 +136,12 @@
 .tow-driver-map-screen.tow-theme-dark .tow-stats-period button.selected{background:#354452;color:#fff}
 .tow-driver-map-screen.tow-theme-dark .tow-stats-dates input{background:#111a24;border-color:#354452;color:#e4eaf0}
 .tow-driver-map-screen.tow-theme-dark .tow-stats-list>article{border-color:#354452}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu{background:#192431;color:#e4eaf0}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu-head,.tow-driver-map-screen.tow-theme-dark .tow-map-menu-footer{border-color:#354452}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu-head small,.tow-driver-map-screen.tow-theme-dark .tow-map-menu-footer{color:#aab6c2}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu>button{background:#192431;color:#e4eaf0}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu>button:hover{background:#222f3c}
-.tow-driver-map-screen.tow-theme-dark .tow-map-menu-head button{background:#222f3c;border-color:#354452;color:#e4eaf0}
+.tow-app-theme.tow-theme-dark .tow-map-menu{background:#192431;color:#e4eaf0}
+.tow-app-theme.tow-theme-dark .tow-map-menu-head,.tow-app-theme.tow-theme-dark .tow-map-menu-footer{border-color:#354452}
+.tow-app-theme.tow-theme-dark .tow-map-menu-head small,.tow-app-theme.tow-theme-dark .tow-map-menu-footer{color:#aab6c2}
+.tow-app-theme.tow-theme-dark .tow-map-menu>button{background:#192431;color:#e4eaf0}
+.tow-app-theme.tow-theme-dark .tow-map-menu>button:hover{background:#222f3c}
+.tow-app-theme.tow-theme-dark .tow-map-menu-head button{background:#222f3c;border-color:#354452;color:#e4eaf0}
 .tow-driver-map-screen.tow-theme-dark .tow-map-route-label,.tow-driver-map-screen.tow-theme-dark .tow-map-error,.tow-driver-map-screen.tow-theme-dark .tow-map-notice,.tow-driver-map-screen.tow-theme-dark .pf-map-wrap>p[role=status],.tow-driver-map-screen.tow-theme-dark .pf-map-wrap>p[role=alert]{background:#192431;color:#e4eaf0}
 
 .tow-theme-dark .tow-request-sheet > .tow-map-location {
