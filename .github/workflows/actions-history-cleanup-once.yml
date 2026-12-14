@@ -1,0 +1,43 @@
+name: One-time Actions history cleanup
+on:
+  push:
+    branches: [maintenance/actions-history-cleanup-once]
+    paths: [.github/workflows/actions-history-cleanup-once.yml]
+permissions:
+  actions: write
+concurrency:
+  group: actions-history-cleanup-once
+jobs:
+  cleanup:
+    if: github.repository == 'teslamap/PARTFLOW'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Keep the newest 50 repository runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/runs"
+          gh api --paginate --slurp "$runs?per_page=100" > "$RUNNER_TEMP/partflow-runs.json"
+          jq -e --arg own "$GITHUB_RUN_ID" '
+            . as $pages | [.[].workflow_runs[]] as $all
+            | ($all | unique_by(.id) | length) == ($all | length)
+              and ($all | length) == $pages[0].total_count
+              and any($all[]; (.id | tostring) == $own)
+          ' "$RUNNER_TEMP/partflow-runs.json" > /dev/null
+          jq -r --arg own "$GITHUB_RUN_ID" '
+            [.[].workflow_runs[] | select((.id | tostring) != $own)]
+            | sort_by(.created_at, .id) | reverse | .[50:] | reverse | .[].id
+          ' "$RUNNER_TEMP/partflow-runs.json" > "$RUNNER_TEMP/partflow-delete.txt"
+          count=$(wc -l < "$RUNNER_TEMP/partflow-delete.txt")
+          echo "Old runs selected: $count"
+          deleted=0
+          while IFS= read -r id; do
+            gh api --method DELETE "$runs/$id" --silent
+            deleted=$((deleted + 1))
+            if (( deleted % 50 == 0 )); then echo "Deleted $deleted of $count"; fi
+            sleep 1
+          done < "$RUNNER_TEMP/partflow-delete.txt"
+          echo "Deleted $deleted old runs."
+          gh api "$runs?per_page=1" --jq '"Remaining runs (including this cleanup): " + (.total_count | tostring)'
