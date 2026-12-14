@@ -41,3 +41,11 @@ Superadmin permanent request deletion also drains the new summary, admin partici
 Browser QA uses a mobile buyer, two independent shop sessions and an admin session on local Auth/Firestore emulators. It checks independent accordion groups, history pagination, explicit admin joining visible to both sides, admin messages, proposal decline/resend/accept, the winning active chat, losing read-only chat, no cross-conversation admin leak, 320px layout and composer placement above bottom navigation. Development fixtures never touch production accounts or requests.
 
 Security Rules are a tested prototype, not an exhaustive guarantee; review them before broader rollout.
+
+
+### ჩატის ქრონოლოგია და დამატებითი ნაწილები
+
+- ძირითადი შეკვეთის დადასტურების ბარათი ჩატის შეტყობინებებთან ერთ ქრონოლოგიაში ჩანს. პირობების ხელახალი გაგზავნა ბარათს ახალ დროით პოზიციაზე ათავსებს.
+- დადასტურებული შეკვეთის ჩატში მხარეებს შეუძლიათ ხელით შეავსონ დამატებითი ნაწილის ბარათი: დასახელება, ფასი, მდგომარეობა, მიწოდება და აღწერა.
+- მეორე მხარე დამატებით ბარათს ეთანხმება ან უარყოფს; გამგზავნს შეუძლია გააუქმოს. შეთანხმებული დამატებითი ნაწილი მთავარ შეკვეთას არ ცვლის.
+- დამატებითი ბარათები დაცულია Firestore-ის მონაწილეთა წესებით და იშლება ჩატის ან მოთხოვნის სრულ წაშლასთან ერთად.

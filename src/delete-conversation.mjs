@@ -72,7 +72,7 @@ async function deleteRecord(db,type,id){
 
  const sources=towing?['tow_offers','tow_quotes','tow_dispatches','inbox','push_deliveries'].map(name=>
   query(collection(db,'pf_'+name),where('requestId','==',id),limit(75))):support?[query(collection(root,'messages'),limit(75))]:
-  ['messages','chat_activity','chat_admins','confirmations'].map(name=>query(collection(db,'pf_'+name),where('offerId','==',id),limit(75)));
+  ['messages','chat_activity','chat_admins','confirmations','chat_cards'].map(name=>query(collection(db,'pf_'+name),where('offerId','==',id),limit(75)));
  for(const source of sources){
   if(!await drainDeletionSource(db,source,job,lock))return;
  }
