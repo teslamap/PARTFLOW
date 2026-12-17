@@ -1,3 +1,4 @@
+import {isWheelRequest} from './wheel-requests.mjs';
 import {useState} from 'react';
 import {CarFront,Truck,Bike} from 'lucide-react';
 import {vehicleCatalogFor} from './core.mjs';
@@ -5,6 +6,7 @@ import {TRANSPORT_TYPES,typeOfLabel,displayLabel,categoriesFor} from './transpor
 const icons={car:CarFront,special:Truck,moto:Bike};
 export function RequestTransportFields({categories,vehicle,mobile=false}:{categories:string[],vehicle?:any,mobile?:boolean}){
  const [type,setType]=useState(typeOfLabel(vehicle?.brand||'')),[brand,setBrand]=useState<string>(vehicle?.brand||''),[model,setModel]=useState<string>(vehicle?.model||''),[category,setCategory]=useState('');
+ const [wheelKind,setWheelKind]=useState('საბურავი');
  const [brandSearch,setBrandSearch]=useState(''),[modelSearch,setModelSearch]=useState('');
  const catalog=vehicleCatalogFor(type) as Record<string,string[]>;
  const models=catalog[brand]||[],cats=categoriesFor(type,categories);
@@ -19,5 +21,11 @@ export function RequestTransportFields({categories,vehicle,mobile=false}:{catego
    <label className={mobile?'':'field'}>მოდელი *<input type="search" aria-label="მოდელის ძებნა" placeholder="მოდელის ძებნა" value={modelSearch} disabled={!brand} onChange={e=>setModelSearch(e.target.value)}/><select name="model" required value={model} disabled={!brand} onChange={e=>setModel(e.target.value)}><option value="">აირჩიე მოდელი</option>{models.filter(m=>m===model||m.toLowerCase().includes(modelSearch.toLowerCase())).map(m=><option key={m}>{m}</option>)}</select></label>
   </div>
   <label className={mobile?'':'field'}>ნაწილის კატეგორია *<select name="category" required value={category} onChange={e=>setCategory(e.target.value)}><option value="">აირჩიე კატეგორია</option>{cats.map(c=><option key={c} value={c}>{displayLabel(c)}</option>)}</select></label>
+ {isWheelRequest({category})&&<div className="wheel-request-fields">
+    <label>რას ეძებ?<select name="wheelKind" value={wheelKind} onChange={e=>setWheelKind(e.target.value)}>{['საბურავი','დისკი','საბურავი და დისკი'].map(v=><option key={v}>{v}</option>)}</select></label>
+    <label>ზომა *<input name="wheelSize" required maxLength={45} placeholder={wheelKind==='დისკი'?'მაგ. R18 / 5×114.3 / ET45':'მაგ. 225/45 R18'}/></label>
+    <label>რაოდენობა *<input name="wheelQuantity" type="number" min="1" max="100" defaultValue="4" required/></label>
+    {wheelKind!=='დისკი'&&<label>სეზონი<select name="wheelSeason">{['ნებისმიერი სეზონი','ზაფხულის','ზამთრის','ყველა სეზონის'].map(v=><option key={v}>{v}</option>)}</select></label>}
+   </div>}
  </div>
 }

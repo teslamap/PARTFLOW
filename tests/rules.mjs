@@ -85,6 +85,14 @@ await assertSucceeds(getDocs(query(collection(shop,'pf_requests'),where('brand',
 await assertFails(getDocs(query(collection(shop,'pf_requests'),where('brand','==','Toyota'),where('model','in',['Prius','Yaris']),where('category','==','განათება'),where('status','in',['open','closed']))));
 await assertSucceeds(getDocs(query(collection(alice,'pf_requests'),where('ownerId','==','alice'))));
 const o={requestId:'r1',ownerId:'alice',shopId:'shop',shopName:'Test Shop',price:350,condition:'მეორადი',delivery:'დღეს',note:'კარგი მდგომარეობა',status:'pending',createdAt:serverTimestamp()};
+await assertFails(updateDoc(doc(typed('car'),'pf_shops/type_car'),{partConditions:[],status:'pending'}));
+await assertSucceeds(updateDoc(doc(typed('car'),'pf_shops/type_car'),{partConditions:['ახალი'],status:'pending'}));
+await assertSucceeds(updateDoc(doc(owner,'pf_shops/type_car'),{status:'approved'}));
+await assertFails(createOfferRecord(typed('car'),'r1','type_car',{...o,shopId:'type_car',condition:'მეორადი — ახალივით'}));
+await assertSucceeds(updateDoc(doc(typed('car'),'pf_shops/type_car'),{partConditions:['მეორადი'],status:'pending'}));
+await assertSucceeds(updateDoc(doc(owner,'pf_shops/type_car'),{status:'approved'}));
+await assertSucceeds(createOfferRecord(typed('car'),'r1','type_car',{...o,shopId:'type_car',condition:'მეორადი — ახალივით'}));
+
 // Regression: the old transaction failed before its first write because the
 // nonexistent document has no participant fields authorizing a read.
 await assertFails(runTransaction(shop,async tx=>{const offer=doc(shop,'pf_offers/r1_shop');await tx.get(offer);tx.set(offer,o);}));

@@ -1,10 +1,11 @@
+import {SHOP_CONDITIONS,shopConditions} from './part-conditions.mjs';
 import {useState} from 'react';
 import {CarFront,Truck,Bike} from 'lucide-react';
 import {CATEGORIES,CITIES,vehicleCatalogFor} from './core.mjs';
 import {TRANSPORT_TYPES,transport,typeOfLabel,displayLabel,categoriesFor} from './transport-catalog.mjs';
 import {buildSpecialtyRules,selectionFromRules} from './shop-specialties.mjs';
 export type Rule={brand:string,model:string,category:string};
-export type ShopDraft={name:string,city:string,phone:string,rules:Rule[]};
+export type ShopDraft={name:string,city:string,phone:string,partConditions?:string[],rules:Rule[]};
 const icons={car:CarFront,special:Truck,moto:Bike};
 function TypeSpecialties({type,rules,setRules,categories}:{type:string,rules:Rule[],setRules:(rules:Rule[])=>void,categories:string[]}){
  const catalog=vehicleCatalogFor(type),brands=Object.keys(catalog);
@@ -67,6 +68,7 @@ function TypeSpecialties({type,rules,setRules,categories}:{type:string,rules:Rul
  </div>
 }
 export function ShopRegistrationFields({rules,setRules,categories=CATEGORIES,draft}:{rules:Rule[],setRules:(rules:Rule[])=>void,categories?:string[],draft?:ShopDraft|null}){
+ const [conditions,setConditions]=useState<string[]>(draft?shopConditions(draft):[]);
  const [byType,setByType]=useState<Record<string,Rule[]>>(()=>Object.fromEntries(TRANSPORT_TYPES.map(t=>[t.id,rules.filter(r=>typeOfLabel(r.brand)===t.id)])));
  const [types,setTypes]=useState<string[]>(()=>TRANSPORT_TYPES.filter(t=>rules.some(r=>typeOfLabel(r.brand)===t.id)).map(t=>t.id));
  function publish(nextTypes:string[],nextMap:Record<string,Rule[]>){
@@ -81,6 +83,7 @@ export function ShopRegistrationFields({rules,setRules,categories=CATEGORIES,dra
   <label>ქალაქი<select name="shopCity" defaultValue={draft?.city||''} required><option value="" disabled>აირჩიე ქალაქი</option>{CITIES.map((c:string)=><option key={c}>{c}</option>)}</select></label>
   <label>ტელეფონი<input name="shopPhone" type="tel" defaultValue={draft?.phone} required maxLength={30} minLength={9} placeholder="+995 5XX XX XX XX"/></label>
 
+  <div className="shop-specialties"><b>ნაწილების მდგომარეობა *</b><div className="shop-type-options">{SHOP_CONDITIONS.map(c=><label key={c} className="shop-choice-row shop-type-option"><input name="partConditions" type="checkbox" value={c} checked={conditions.includes(c)} required={!conditions.length} onChange={e=>setConditions(prev=>e.target.checked?[...prev,c]:prev.filter(v=>v!==c))}/>{c}</label>)}</div></div>
   <div className="shop-specialties"><b>ტრანსპორტის ტიპი *</b>
    <div className="shop-type-options">
     {TRANSPORT_TYPES.map(t=>{const Icon=icons[t.id as keyof typeof icons];return <label key={t.id} className="shop-choice-row shop-type-option"><input type="checkbox" checked={types.includes(t.id)} onChange={e=>toggle(t.id,e.target.checked)}/><Icon size={20}/><span>{t.label}</span></label>})}

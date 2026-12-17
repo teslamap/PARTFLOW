@@ -49,3 +49,17 @@ assert.ok(Object.keys(TRANSPORT_CATALOG.car).length>300);
 assert.ok(Object.keys(TRANSPORT_CATALOG.moto).length>400);
 assert.ok(TRANSPORT_CATALOG.special.Caterpillar.includes('320'));
 console.log('PASS: transport-specific catalog, wildcard matching and validated request type boundaries.');
+
+// Tire workspace and condition selection preserve legacy shops.
+const {hasWheelSpecialty,isWheelRequest,wheelTitle}=await import('../src/wheel-requests.mjs');
+const {offerConditionsFor,validateShopConditions,acceptsCondition}=await import('../src/part-conditions.mjs');
+assert.equal(hasWheelSpecialty({rules:[{category:'საბურავები და დისკები'}]}),true);
+assert.equal(hasWheelSpecialty({rules:[{category:'განათება'}]}),false);
+assert.equal(hasWheelSpecialty({rules:[{category:'*'}]}),true);
+assert.equal(isWheelRequest({category:'მოტო · საბურავები და დისკები'}),true);
+assert.equal(offerConditionsFor({partConditions:['ახალი']},{condition:'ნებისმიერი'}).length,1);
+assert.equal(offerConditionsFor({}, {condition:'მეორადი'}).length,3);
+assert.equal(acceptsCondition({partConditions:['ახალი']},{condition:'მეორადი'}),false);
+assert.throws(()=>validateShopConditions([]));
+assert.match(wheelTitle({category:'საბურავები და დისკები',wheelKind:'საბურავი',wheelSize:'225/45 R18',wheelQuantity:4,wheelSeason:'ზამთრის',part:'Michelin'}),/225\/45 R18.*4 ცალი/);
+console.log('PASS wheel workspace selection and part-condition routing');

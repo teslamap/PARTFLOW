@@ -1,3 +1,4 @@
+import {validateShopConditions} from './part-conditions.mjs';
 import {useEffect,useState} from 'react';
 import {sendEmailVerification,signOut,type User} from 'firebase/auth';
 import {collection,doc,onSnapshot} from 'firebase/firestore';
@@ -10,13 +11,13 @@ import {ShopRegistrationFields} from './shop-fields';
 export {ShopRegistrationFields} from './shop-fields';
 
 type Rule={brand:string,model:string,category:string};
-type Draft={name:string,city:string,phone:string,rules:Rule[]};
+type Draft={name:string,city:string,phone:string,partConditions?:string[],rules:Rule[]};
 const draftKey=(uid:string)=>'pf-shop-registration:'+uid;
 export function shopDraft(form:FormData,rules:Rule[],categories:string[]):Draft{
  const name=cleanText(form.get('shopName'),100),phone=cleanText(form.get('shopPhone'),30),city=String(form.get('shopCity')||'');
  if(!CITIES.includes(city))throw Error('აირჩიე მაღაზიის ქალაქი.');
  if(!/^[+\d\s()-]{9,30}$/.test(phone))throw Error('მაღაზიის ტელეფონი არასწორია.');
- return {name,city,phone,rules:validateRules(rules,categories)};
+ return {name,city,phone,partConditions:validateShopConditions(form.getAll('partConditions')),rules:validateRules(rules,categories)};
 }
 export function rememberShopDraft(uid:string,draft:Draft){try{sessionStorage.setItem(draftKey(uid),JSON.stringify(draft))}catch{}}
 function readDraft(uid:string):Draft|null{try{return JSON.parse(sessionStorage.getItem(draftKey(uid))||'null')}catch{return null}}

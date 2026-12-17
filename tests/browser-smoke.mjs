@@ -26,6 +26,8 @@ try{
     await page.getByRole('button',{name:'არ გაქვს ანგარიში? დარეგისტრირდი'}).click();
     for(const field of ['shopName','shopCity','shopPhone'])assert.equal(await page.locator('[name="'+field+'"][required]').count(),1);
     assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isDisabled(),true);
+    await page.getByRole('checkbox',{name:'ახალი',exact:true}).check();
+    await page.getByRole('checkbox',{name:'მეორადი',exact:true}).check();
     await page.getByRole('checkbox',{name:'ავტომობილები',exact:true}).check();
     const brandList=page.getByRole('region',{name:'ავტომობილის მარკები'});
     const partList=page.getByRole('region',{name:'ნაწილების კატეგორიები'});
@@ -46,6 +48,7 @@ try{
     await toyota.getByRole('button',{name:'დასრულება'}).click();
     await partList.getByRole('checkbox',{name:'განათება',exact:true}).check();
     await partList.getByRole('checkbox',{name:'ძარის ნაწილები',exact:true}).check();
+    await partList.getByRole('checkbox',{name:'საბურავები და დისკები',exact:true}).check();
     assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isEnabled(),true);
     await brandList.getByRole('checkbox',{name:'Honda',exact:true}).check();
     assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isDisabled(),true);
