@@ -88,6 +88,36 @@ try{
  await fixture.listen();
  try {
   const fixtureOrigin='http://127.0.0.1:'+fixture.httpServer.address().port;
+  for(const mode of ['desktop','responsive','mobile']){
+   const mobile=mode==='mobile';
+   const page=await browser.newPage({viewport:mode==='desktop'?{width:1440,height:900}:{width:390,height:844}});
+   const errors=[];
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.route('**/*',route=>route.request().url().startsWith(fixtureOrigin)?route.continue():route.abort());
+   await page.goto(fixtureOrigin+'/tests/customer-home-test.html'+(mobile?'?mobile':''));
+   await page.locator('.pfh').waitFor();
+   assert.equal(await page.locator('.pfh-request').count(),mobile?1:2);
+   assert.equal(await page.locator('.pfh-offer').count(),1);
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,mode+' home layout overflow');
+   await page.locator('.pfh-view').click();
+   await page.getByRole('dialog').waitFor();
+   assert.equal(await page.getByRole('dialog').getByRole('button',{name:'დადასტურება',exact:true}).count(),1);
+   await page.getByRole('dialog').getByRole('button',{name:'დახურვა',exact:true}).click();
+   await page.locator('.pfh-primary').click();
+   await page.getByRole('dialog').waitFor();
+   await page.getByRole('dialog').getByRole('button',{name:'დახურვა',exact:true}).click();
+   await page.getByRole('button',{name:'ძველ ხედზე დაბრუნება'}).click();
+   assert.equal(await page.locator('.pfh').count(),0);
+   await page.reload();
+   await page.getByRole('button',{name:'ახალ ხედზე გადასვლა'}).click();
+   await page.locator('.pfh').waitFor();
+   await page.locator('.pfh-stat-request').click();
+   assert.equal(await page.locator('.pfh').count(),0);
+   assert.equal(await page.locator(mobile?'.mc-request':'.request-card').count(),mobile?1:2);
+   assert.deepEqual(errors,[],mode+' customer home errors');
+   await page.close();
+   console.log('PASS customer home and legacy switch: '+mode);
+  }
   for(const mobile of [false,true]){
    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:900,height:900}});
    await page.route('**/*',route=>route.request().url().startsWith(fixtureOrigin)?route.continue():route.abort());
