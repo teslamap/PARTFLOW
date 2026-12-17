@@ -32,6 +32,20 @@ try{
  assert.match(render(TowDriverPanel,{mapPanel:'profile'}),/tow-driver-profile/);
  const driverPage=render(TowingApp);assert.match(driverPage,/tow-app-theme/);assert.doesNotMatch(driverPage,/class="sidebar\b|tow-map-menu-layer/);assert.match(driverPage,/tow-driver-map-screen/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
  for(const role of ['shop','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/ავტოსერვის|SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
+ const shopPage=render(App,{initialRole:'shop',initialDemo:true});assert.match(shopPage,/pf-shop-weekly-notch/);assert.match(shopPage,/კვირის თანხა/);assert.doesNotMatch(render(App,{initialRole:'customer',initialDemo:true}),/pf-shop-weekly-notch/);
+ const {financeRange,financeAmount,financeKey,financeSummary}=await import('../src/shop-finance.mjs');
+ const now=new Date(2026,11,17,15),week=financeRange('week',now);assert.equal(new Date(week.start).getDate(),14);
+ const completed={id:'paid',requestId:'paid',offerId:'paid_shop',ownerId:'buyer',shopId:'shop',status:'completed',dispute:'none',updatedAt:now.getTime(),version:4,confirmationId:'paid_shop',confirmationVersion:2};
+ const quote={requestId:'paid',offerId:'paid_shop',ownerId:'buyer',shopId:'shop',status:'accepted',version:2,price:400,serviceAvailable:true,servicePrice:35};
+ assert.equal(financeAmount(completed,quote),435);assert.equal(financeAmount(completed,{...quote,version:1}),null);
+ assert.equal(financeAmount({...completed,confirmationId:null},quote),435);
+ const old={...completed,id:'old',dispute:'resolved',updatedAt:now.getTime()},cancelled={...completed,id:'cancelled',status:'cancelled'};
+ const records={[financeKey(completed)]:{completedAt:now.getTime(),amount:435},[financeKey(old)]:{completedAt:new Date(2026,11,1).getTime(),amount:80},[financeKey(cancelled)]:{completedAt:now.getTime(),amount:100}};
+ assert.equal(financeSummary([completed,old,cancelled],records,week).amount,435);
+ assert.equal(financeSummary([completed,old,cancelled],records,financeRange('all',now)).amount,515);
+ assert.equal(financeSummary([completed,old],records,financeRange('custom',now,'2026-12-01','2026-12-01')).amount,80);
+ assert.equal(financeSummary([completed],{},week).pending,1);
+ assert.equal(financeSummary([completed],{[financeKey(completed)]:{completedAt:now.getTime(),amount:null}},week).missing,1);
  const superadminPage=render(App,{initialRole:'superadmin',initialDemo:true});for(const label of ['მაღაზიების მართვა','მომხმარებლები','კატეგორიები','მხარდაჭერა','ინფრასტრუქტურა'])assert.ok(superadminPage.includes(label),'Superadmin retains '+label);
  const MobileCustomer=(await server.ssrLoadModule('/src/mobile-customer.tsx')).default;const mobile=render(MobileCustomer,{testFixture:true});assert.match(mobile,/SOS — ევაკუატორი/);assert.match(mobile,/დაგეგმილი გადაყვანა/);assert.doesNotMatch(mobile,/მძღოლის რეგისტრაცია/);
  const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.doesNotMatch(customerPage,/ავტოსერვის/);assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
