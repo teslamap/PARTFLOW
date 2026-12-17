@@ -20,7 +20,8 @@ export function canChangeOrder(order,uid,kind,isAdmin=false){
 const ref=(db,c,id)=>doc(db,'pf_'+c,id);
 // The request ID is the order ID: selection cannot create two fulfillment records.
 // Legacy selected offers can initialize their order without rewriting the request.
-export async function confirmOrder(db,uid,offerId,expectedVersion){
+export function confirmOffer(db,uid,offerId){return confirmOrder(db,uid,offerId,undefined,true)}
+export async function confirmOrder(db,uid,offerId,expectedVersion,direct=false){
  const offerSnap=await getDoc(ref(db,'offers',offerId));
  if(!offerSnap.exists())throw Error('შეთავაზება ვერ მოიძებნა');
  const offer=offerSnap.data(),rr=ref(db,'requests',offer.requestId),or=ref(db,'orders',offer.requestId);
@@ -32,11 +33,15 @@ export async function confirmOrder(db,uid,offerId,expectedVersion){
   if(!(r.status==='open'||r.status==='closed'&&r.acceptedOfferId===offerId))throw Error('მოთხოვნა უკვე დახურულია');
   if(r.status==='open'&&!activeQuote(offer))throw Error('შეთავაზების ვადა ამოიწურა. სთხოვე მაღაზიას განახლება.');
   if(r.status==='open'&&shop.data()?.status!=='approved')throw Error('მაღაზია ამ ეტაპზე დამტკიცებული არ არის');
-  if(r.status==='open'&&(c?.status!=='pending'||expectedVersion!==undefined&&c.version!==expectedVersion))throw Error('დადასტურების მოთხოვნა შეიცვალა ან აღარ არის აქტიური');
+  if(r.status==='open'&&!direct&&(c?.status!=='pending'||expectedVersion!==undefined&&c.version!==expectedVersion))throw Error('დადასტურების მოთხოვნა შეიცვალა ან აღარ არის აქტიური');
   const now=serverTimestamp();
-  if(r.status==='open')tx.update(ref(db,'confirmations',offerId),{status:'accepted',updatedAt:now});
+  const confirmationVersion=direct?(c?.version||0)+1:c?.version;
+  if(r.status==='open'&&direct){
+   // The initial quote is immutable shop-authored consent; do not use different negotiated terms.
+   tx.set(ref(db,'confirmations',offerId),{offerId,requestId:offer.requestId,ownerId:uid,shopId:offer.shopId,price:offer.price,serviceAvailable:offer.serviceAvailable===true,servicePrice:offer.servicePrice||0,condition:offer.condition,delivery:offer.delivery,note:offer.note,status:'accepted',version:confirmationVersion,createdAt:c?.createdAt||now,updatedAt:now});
+  }else if(r.status==='open')tx.update(ref(db,'confirmations',offerId),{status:'accepted',updatedAt:now});
   if(r.status==='open')tx.update(rr,{status:'closed',acceptedOfferId:offerId});
-  tx.set(or,{requestId:offer.requestId,offerId,ownerId:uid,shopId:offer.shopId,status:'confirmed',dispute:'none',version:0,updatedAt:now,createdAt:now,...(r.status==='open'?{confirmationId:offerId,confirmationVersion:c.version}:{})});
+  tx.set(or,{requestId:offer.requestId,offerId,ownerId:uid,shopId:offer.shopId,status:'confirmed',dispute:'none',version:0,updatedAt:now,createdAt:now,...(r.status==='open'?{confirmationId:offerId,confirmationVersion}:{})});
   tx.set(doc(or,'events','0'),{actorId:uid,kind:'confirmed',status:'confirmed',dispute:'none',note:'შეთავაზება არჩეულია',version:0,createdAt:now});
  });}catch(error){
   // Another identical confirmation may commit while this transaction is pending.

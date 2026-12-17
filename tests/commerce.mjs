@@ -4,7 +4,7 @@ import {initializeTestEnvironment,assertSucceeds,assertFails} from '@firebase/ru
 import {doc,setDoc,getDoc,getDocs,updateDoc,deleteDoc,collection,query,where,or,and,orderBy,onSnapshot,serverTimestamp,writeBatch,Timestamp} from 'firebase/firestore';
 import {requestConfirmation} from '../src/chat-workflow.mjs';
 import {ensureMemberRecord} from '../src/member-write.mjs';
-import {confirmOrder,changeOrder,sendMessage,nextStatuses,canChangeOrder} from '../src/commerce.mjs';
+import {confirmOrder,confirmOffer,changeOrder,sendMessage,nextStatuses,canChangeOrder} from '../src/commerce.mjs';
 const env=await initializeTestEnvironment({projectId:'demo-partflow',firestore:{host:'127.0.0.1',port:Number(process.env.FIRESTORE_EMULATOR_PORT||8080),rules:readFileSync('firestore.rules','utf8')}});
 const db=id=>env.authenticatedContext(id,id==='admin'?{email:'suloanani1@gmail.com',email_verified:true}:{}).firestore(),alice=db('alice'),shop=db('shop'),outsider=db('outsider'),admin=db('admin'),anon=env.unauthenticatedContext().firestore();
 const r=(d,c,id)=>doc(d,'pf_'+c,id);
@@ -22,7 +22,7 @@ try{
   for(const [id,role] of [['alice','customer'],['shop','customer'],['admin','superadmin']])await setDoc(r(d,'members',id),{name:id,role,createdAt:now});
   await setDoc(r(d,'shops','shop'),{ownerId:'shop',name:'Shop',city:'თბილისი',phone:'555000000',status:'approved',rulesMap:{'*~*~*':true},createdAt:now});
   const request={ownerId:'alice',brand:'Toyota',model:'Prius',year:2015,engine:'1.8',vin:'',category:'განათება',part:'ფარი',description:'ფარი',city:'თბილისი',condition:'მეორადი',budget:400,photos:[],status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:now};
-  for(const id of ['r1','r2','r3','r4']){
+  for(const id of ['r1','r2','r3','r4','r5']){
    await setDoc(r(d,'requests',id),request);
    await setDoc(r(d,'offers',id+'_shop'),{requestId:id,ownerId:'alice',shopId:'shop',shopName:'Shop',price:300,condition:'მეორადი',delivery:'დღეს',note:'კარგი',status:'pending',createdAt:now});
   }
@@ -69,6 +69,21 @@ try{
  // Concurrent selection: exactly one order and version-zero event, no overwrites.
  console.log('Starting concurrent confirmations');await Promise.all([confirmOrder(alice,'alice','r3_shop'),confirmOrder(alice,'alice','r3_shop')]);
  assert.equal((await getDocs(collection(alice,'pf_orders','r3','events'))).size,1);
+ // Direct card acceptance needs no messages or shop confirmation; only the owner may accept the immutable quote.
+ await assert.rejects(confirmOffer(outsider,'outsider','r4_shop'));
+ await assertFails(setDoc(r(alice,'confirmations','r4_shop'),{offerId:'r4_shop',requestId:'r4',ownerId:'alice',shopId:'shop',price:1,condition:'მეორადი',delivery:'დღეს',note:'კარგი',status:'accepted',version:1,createdAt:serverTimestamp(),updatedAt:serverTimestamp()}));
+ await assertSucceeds(confirmOffer(alice,'alice','r4_shop'));
+ await assertSucceeds(confirmOffer(alice,'alice','r4_shop'));
+ const direct=(await getDoc(r(alice,'confirmations','r4_shop'))).data();
+ assert.equal(direct.status,'accepted');assert.equal(direct.price,300);
+ assert.equal((await getDoc(r(alice,'orders','r4'))).data().confirmationVersion,1);
+ assert.equal((await getDoc(r(shop,'requests','r4'))).data().acceptedOfferId,'r4_shop');
+ // A competing negotiated quote must not silently alter the price clicked on the original card.
+ await sendMessage(alice,'alice','r5_shop','hello');await sendMessage(shop,'shop','r5_shop','hello');
+ await requestConfirmation(shop,'shop','r5_shop',{price:450,condition:'მეორადი',delivery:'დღეს',note:'განსხვავებული ფასი'});
+ await assertSucceeds(confirmOffer(alice,'alice','r5_shop'));
+ const original=(await getDoc(r(alice,'confirmations','r5_shop'))).data();
+ assert.equal(original.price,300);assert.equal(original.version,2);assert.equal(original.status,'accepted');
  const receipt=doc(alice,'pf_inbox','alice','receipts','message_test');
  await assertSucceeds(setDoc(receipt,{createdAt:serverTimestamp()}));
  await assertFails(getDocs(collection(shop,'pf_inbox','alice','receipts')));
