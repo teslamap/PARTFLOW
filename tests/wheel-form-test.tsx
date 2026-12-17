@@ -1,0 +1,10 @@
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import {RequestForm as DesktopForm} from '../src/partflow';
+import {RequestForm as MobileForm} from '../src/mobile-customer';
+import {CATEGORIES,validateRequest} from '../src/core.mjs';
+import '../src/globals.css';
+const mobile=new URLSearchParams(location.search).has('mobile');
+const submit=(d:any)=>{const validated=validateRequest(d);document.querySelector('#result')!.textContent=JSON.stringify(validated)};
+const vehicle={brand:'Toyota',model:'Prius',year:2015,engine:'1.8'};
+createRoot(document.getElementById('root')!).render(<><main style={{maxWidth:640,margin:'auto'}}>{mobile?<MobileForm categories={CATEGORIES} busy={false} online={true} vehicle={vehicle} dataCity="ბათუმი" onSubmit={submit} onError={()=>{}}/>:<DesktopForm categories={CATEGORIES} busy={false} demo={true} vehicle={vehicle} userCity="ბათუმი" submit={submit}/>}</main><pre id="result"/></>);

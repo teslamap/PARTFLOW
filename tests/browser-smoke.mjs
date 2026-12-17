@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const root=resolve('dist'),types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http://localhost'),p=resolve(root,decodeURIComponent(url.pathname.replace(/^\/PARTFLOW\//,'')));if(!p.startsWith(root+sep)||!(await stat(p)).isFile())throw Error('missing');res.writeHead(200,{'Content-Type':types[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,base=origin+'/PARTFLOW/';
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.PARTFLOW_CHROMIUM?{executablePath:process.env.PARTFLOW_CHROMIUM}: {})});
 try{
  for(const name of ['customer','shop','superadmin','mobile-customer','app','towing','services']){
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
@@ -82,6 +82,45 @@ try{
   }
   assert.deepEqual(errors,[],name+' JS errors');assert.deepEqual(missing,[],name+' missing local assets');await page.close();console.log('PASS browser smoke: '+name);
  }
+ const {createServer: createVite}=await import('vite');
+ const react=(await import('@vitejs/plugin-react')).default;
+ const fixture=await createVite({configFile:false,plugins:[react()],server:{host:'127.0.0.1',port:0,strictPort:false},logLevel:'error'});
+ await fixture.listen();
+ try {
+  const fixtureOrigin='http://127.0.0.1:'+fixture.httpServer.address().port;
+  for(const mobile of [false,true]){
+   const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:900,height:900}});
+   await page.route('**/*',route=>route.request().url().startsWith(fixtureOrigin)?route.continue():route.abort());
+   await page.goto(fixtureOrigin+'/tests/wheel-form-test.html'+(mobile?'?mobile':''));
+   const category=page.locator('select[name="category"]');
+   await category.waitFor();
+   await category.selectOption('საბურავები და დისკები');
+   assert.equal(await page.locator('[name="part"]').count(),0);
+   assert.equal(await page.locator('[name="engine"]').count(),0);
+   assert.equal(await page.locator('[name="vin"]').count(),0);
+   await page.locator('[name="tireWidth"]').fill('225');
+   await page.locator('[name="tireProfile"]').fill('45');
+   await page.locator('[name="tireDiameter"]').fill('18');
+   await page.locator('[name="wheelSeason"]').selectOption('ზამთრის');
+   await page.locator('form button[type="submit"], form button.primary:not([type]), form button.mc-primary:not([type])').last().click();
+   await page.waitForFunction(()=>document.querySelector('#result').textContent.includes('225/45 R18'));
+   await page.locator('[name="wheelKind"]').selectOption('დისკი');
+   assert.equal(await page.locator('[name="tireWidth"]').count(),0);
+   await page.locator('[name="rimDiameter"]').fill('18');
+   await page.locator('[name="rimWidth"]').fill('8');
+   await page.locator('[name="rimHoles"]').selectOption('5');
+   await page.locator('[name="rimPcd"]').fill('114.3');
+   await page.locator('[name="rimOffset"]').fill('45');
+   await page.locator('form button[type="submit"], form button.primary:not([type]), form button.mc-primary:not([type])').last().click();
+   await page.waitForFunction(()=>document.querySelector('#result').textContent.includes('5×114.3'));
+   await category.selectOption('განათება');
+   assert.equal(await page.locator('[name="rimDiameter"]').count(),0);
+   assert.equal(await page.locator('[name="part"][required]').count(),1);
+   assert.equal(await page.locator('[name="engine"][required]').count(),1);
+   await page.close();
+   console.log('PASS actual wheel request form: '+(mobile?'mobile':'desktop'));
+  }
+ }finally{await fixture.close()}
  const removed=await browser.newPage();
  const response=await removed.goto(base+'admin.html');assert.equal(response.status(),404,'retired admin page must return 404');await removed.close();
 }finally{await browser.close();await new Promise(r=>server.close(r))}

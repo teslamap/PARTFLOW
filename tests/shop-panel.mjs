@@ -63,3 +63,18 @@ assert.equal(acceptsCondition({partConditions:['ახალი']},{condition:'�
 assert.throws(()=>validateShopConditions([]));
 assert.match(wheelTitle({category:'საბურავები და დისკები',wheelKind:'საბურავი',wheelSize:'225/45 R18',wheelQuantity:4,wheelSeason:'ზამთრის',part:'Michelin'}),/225\/45 R18.*4 ცალი/);
 console.log('PASS wheel workspace selection and part-condition routing');
+
+const tireFields={brand:'Toyota',model:'Prius',year:'2015',category:'საბურავები და დისკები',city:'ბათუმი',condition:'ნებისმიერი',budget:'',wheelKind:'საბურავი',wheelFormat:'metric',tireWidth:'225',tireProfile:'45',tireDiameter:'18',wheelQuantity:'4',wheelSeason:'ზამთრის'};
+const tireRequest=validateRequest(tireFields);
+assert.equal(tireRequest.part,'საბურავი · 225/45 R18 · 4 ცალი · ზამთრის');
+assert.equal(tireRequest.engine,'არ არის მითითებული');
+assert.equal(tireRequest.description,tireRequest.part);
+assert.throws(()=>validateRequest({...tireFields,tireWidth:''}));
+assert.throws(()=>validateRequest({...tireFields,tireProfile:'999'}));
+assert.equal(validateRequest({...tireFields,wheelFormat:'other',wheelOtherSize:'31×10.5 R15'}).part,'საბურავი · 31×10.5 R15 · 4 ცალი · ზამთრის');
+const rimFields={...tireFields,wheelKind:'დისკი',rimDiameter:'18',rimWidth:'8',rimHoles:'5',rimPcd:'114.3',rimOffset:'45',rimBore:'67.1'};
+assert.equal(validateRequest(rimFields).part,'დისკი · 18″ 8J 5×114.3 ET45 CB67.1 · 4 ცალი');
+assert.throws(()=>validateRequest({...rimFields,rimHoles:''}));
+assert.match(validateRequest({...rimFields,wheelKind:'საბურავი და დისკი'}).part,/225\/45 R18.*18″ 8J/);
+assert.throws(()=>validateRequest({...tireFields,category:'განათება'}),'ordinary requests still require engine, part and description');
+console.log('PASS structured tire/rim form validation, legacy request compatibility and ordinary request validation');
