@@ -61,3 +61,15 @@ export function groupShopRuleQueries(rules){
  }
  return result;
 }
+
+// A global make selection applies to just one transport kind. Query by that
+// kind's category identifiers so the Firestore query also proves the boundary.
+import {categoriesFor,isWildcardBrand,typeOfLabel} from './transport-catalog.mjs';
+export function scopeShopRules(rules,carCategories){
+ return rules.flatMap(rule=>{
+  if(!isWildcardBrand(rule.brand))return [rule];
+  const type=typeOfLabel(rule.brand);
+  const categories=rule.category==='*'?categoriesFor(type,carCategories):[rule.category];
+  return categories.map(category=>({...rule,brand:'*',category}));
+ });
+}

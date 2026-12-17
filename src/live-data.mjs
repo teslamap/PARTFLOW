@@ -1,4 +1,4 @@
-import {groupShopRuleQueries} from './shop-specialties.mjs';
+import {groupShopRuleQueries,scopeShopRules} from './shop-specialties.mjs';
 import {searchExpanded} from './search-expansion.mjs';
 import {collection,doc,query,where,orderBy,limit,onSnapshot} from 'firebase/firestore';
 import {CATEGORIES,sortCategories} from './core.mjs';
@@ -51,17 +51,26 @@ export function subscribePanelData(db,identity,next,error,{panel='customer',page
   }
   const requests=(key,filters)=>watch('requests:'+key,'requests',filters,v=>requestSets.set(key,v));
   const offers=(key,filters)=>watch('offers:'+key,'offers',filters,v=>offerSets.set(key,v));
-  watch('categories','categories',[],v=>{categories=sortCategories([...CATEGORIES,...v.map(r=>r.name)])});
+  let countedCategories=new Set(),shopFiltersStarted=false;
+  function startShopRequests(newCategories){
+   if(!isShop||shop?.status!=='approved'||shop?.businessType==='auto_service')return;
+   const rules=row(identity.id,shop).rules;
+   const scoped=shopFiltersStarted?scopeShopRules(rules.filter(r=>r.brand==='*'&&r.category==='*'),newCategories):scopeShopRules(rules,newCategories);
+   shopFiltersStarted=true;
+   for(const [i,group] of groupShopRuleQueries(scoped).entries()){
+    const filters=[where('status','in',['open','closed'])];for(const k of ['brand','model','category']){const values=group[k];if(!values.includes('*'))filters.push(values.length===1?where(k,'==',values[0]):where(k,'in',values));}
+    const id='scoped'+countedCategories.size+'_'+i;
+    if(cityVisibility){requests('local'+id,[...filters,where('city','==',shop.city)]);requests('national'+id,[...filters,where('audience','==','national')]);}else requests('match'+id,filters);
+   }
+  }
+  watch('categories','categories',[],v=>{
+   categories=sortCategories([...CATEGORIES,...v.map(r=>r.name)]);
+   const added=categories.filter(c=>!countedCategories.has(c));if(!shopFiltersStarted||added.length){for(const c of added)countedCategories.add(c);startShopRequests(added)}
+  });
   pending.add('archives');
   children.push(onSnapshot(query(collection(db,'pf_archives',identity.id,'panels',panel,'items'),orderBy('createdAt','desc')),s=>{if(!current())return;archives=s.docs.map(d=>row(d.id,d.data()));pending.delete('archives');emit()},e=>{if(current()){pending.delete('archives');error(e);emit()}}));
   if(isAdmin||isCustomer)requests('own',isAdmin?[]:[where('ownerId','==',identity.id)]);
-  if(isShop&&shop?.status==='approved'&&shop?.businessType!=='auto_service'){
-   const groups=groupShopRuleQueries(row(identity.id,shop).rules);
-   for(const [i,group] of groups.entries()){
-    const filters=[where('status','in',['open','closed'])];for(const k of ['brand','model','category']){const values=group[k];if(!values.includes('*'))filters.push(values.length===1?where(k,'==',values[0]):where(k,'in',values));}
-    if(cityVisibility){requests('local'+i,[...filters,where('city','==',shop.city)]);requests('national'+i,[...filters,where('audience','==','national')]);}else requests('match'+i,filters);
-   }
-  }
+
   if(isAdmin||isCustomer)offers('owner',isAdmin?[]:[where('ownerId','==',identity.id)]);
   if(isShop)offers('shop',[where('shopId','==',identity.id)]);
   watch('shops','shops',isAdmin?[]:[where('status','==','approved')],v=>{shops=v.filter(s=>s.businessType!=='auto_service')});

@@ -49,6 +49,32 @@ await assertSucceeds(updateDoc(doc(shop,'pf_shops/shop'),{rulesMap:Object.fromEn
 await assertSucceeds(updateDoc(doc(owner,'pf_shops/shop'),{status:'approved'}));
 const r={ownerId:'alice',brand:'Toyota',model:'Prius',year:2015,engine:'1.8',vin:'',category:'განათება',part:'ფარი',description:'მარცხენა ფარი',city:'თბილისი',condition:'მეორადი',budget:400,photos:[],status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:serverTimestamp()};
 await assertSucceeds(setDoc(doc(alice,'pf_requests/r1'),r));
+const kinds={
+ car:{brand:'Toyota',model:'Prius',category:'განათება'},
+ moto:{brand:'მოტო · Honda',model:'CBR600RR',category:'მოტო · განათება',vehicleType:'moto'},
+ special:{brand:'სპეც · Caterpillar',model:'320',category:'სპეც · ჰიდრავლიკა',vehicleType:'special'}
+};
+for(const type of ['moto','special'])await assertSucceeds(setDoc(doc(alice,'pf_requests/type_'+type),{...r,...kinds[type]}));
+await assertFails(setDoc(doc(alice,'pf_requests/type_forged'),{...r,...kinds.moto,vehicleType:'special'}));
+await assertFails(setDoc(doc(alice,'pf_requests/type_unmarked'),{...r,brand:kinds.moto.brand,category:kinds.moto.category}));
+await assertFails(setDoc(doc(alice,'pf_requests/type_mismatched'),{...r,...kinds.moto,category:r.category}));
+const typed=type=>env.authenticatedContext('type_'+type,{email:'type_'+type+'@example.com',email_verified:true}).firestore();
+for(const [type,map] of [['car',{'*~*~*':true}],['moto',{'@moto~*~*':true}],['special',{'@special~*~*':true}],['mixed',{'@moto~*~*':true,'@special~*~*':true}]]){
+ const db=typed(type),id='type_'+type;
+ await assertSucceeds(setDoc(doc(db,'pf_members',id),member));
+ await assertSucceeds(setDoc(doc(db,'pf_shops',id),{...s,ownerId:id,rulesMap:map}));
+ await assertSucceeds(updateDoc(doc(owner,'pf_shops',id),{status:'approved'}));
+ for(const target of ['car','moto','special']){
+  const allowed=type===target||(type==='mixed'&&target!=='car'),request=target==='car'?'r1':'type_'+target;
+  await (allowed?assertSucceeds:assertFails)(getDoc(doc(db,'pf_requests',request)));
+  await (allowed?assertSucceeds:assertFails)(getDocs(query(collection(db,'pf_requests'),where('category','==',kinds[target].category),where('status','in',['open','closed']))));
+ }
+}
+
+const mixedTypesQuery=db=>query(collection(db,'pf_requests'),where('category','in',[kinds.moto.category,kinds.special.category]),where('status','in',['open','closed']));
+await assertSucceeds(getDocs(mixedTypesQuery(typed('mixed'))));
+await assertFails(getDocs(mixedTypesQuery(typed('car'))));
+
 await assertFails(setDoc(doc(shop,'pf_requests/spoof'),r));
 await assertSucceeds(getDoc(doc(shop,'pf_requests/r1')));
 await assertFails(getDoc(doc(wrong,'pf_requests/r1')));
