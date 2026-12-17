@@ -106,17 +106,44 @@ try{
    await page.locator('.pfh-primary').click();
    await page.getByRole('dialog').waitFor();
    await page.getByRole('dialog').getByRole('button',{name:'დახურვა',exact:true}).click();
-   await page.getByRole('button',{name:'ძველ ხედზე დაბრუნება'}).click();
-   assert.equal(await page.locator('.pfh').count(),0);
+   // An existing saved legacy preference must no longer activate the old home.
+   await page.evaluate(()=>localStorage.setItem('partflow.customer.home.layout','legacy'));
    await page.reload();
-   await page.getByRole('button',{name:'ახალ ხედზე გადასვლა'}).click();
    await page.locator('.pfh').waitFor();
+   assert.equal(await page.locator('.pfh-layout-switch').count(),0);
+   assert.equal(await page.getByRole('button',{name:'უკან დაბრუნება',exact:true}).count(),0);
+   const back=page.getByRole('button',{name:'უკან დაბრუნება',exact:true});
+   const visit=async(label)=>{
+    if(mobile){await page.getByRole('button',{name:'ნავიგაციის გახსნა'}).click();await page.locator('.mc-drawer-item').filter({hasText:label}).click()}
+    else {const menu=page.getByRole('button',{name:'მენიუ',exact:true});if(await menu.isVisible())await menu.click();await page.locator('#panel-navigation').getByRole('button',{name:label,exact:true}).click()}
+   };
    await page.locator('.pfh-stat-request').click();
+   await back.waitFor();
    assert.equal(await page.locator('.pfh').count(),0);
    assert.equal(await page.locator(mobile?'.mc-request':'.request-card').count(),mobile?1:2);
+   const search=page.locator(mobile?'.mc-search input':'.filter-bar .search input');
+   await search.fill('ფარი');
+   await page.locator(mobile?'.mc-filters button':'.tabs button').nth(1).click();
+   assert.equal(await page.locator(mobile?'.mc-request':'.request-card').count(),1);
+   await visit('შეთავაზებები');
+   await back.click();
+   assert.equal(await search.inputValue(),'ფარი');
+   assert.equal(await page.locator(mobile?'.mc-filters button':'.tabs button').nth(1).evaluate(el=>el.classList.contains('active')||el.classList.contains('selected')),true);
+   assert.equal(await page.locator(mobile?'.mc-request':'.request-card').count(),1);
+   await back.click();
+   await page.locator('.pfh').waitFor();
+   assert.equal(await back.count(),0);
+   await page.locator('.pfh-secondary').click();
+   await back.waitFor();
+   await back.click();
+   await page.locator('.pfh').waitFor();
+   await page.locator('.pfh-stat-offer').click();
+   await back.waitFor();
+   await back.click();
+   await page.locator('.pfh').waitFor();
    assert.deepEqual(errors,[],mode+' customer home errors');
    await page.close();
-   console.log('PASS customer home and legacy switch: '+mode);
+   console.log('PASS customer home, previous-page navigation and filter restoration: '+mode);
   }
   for(const mobile of [false,true]){
    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:900,height:900}});

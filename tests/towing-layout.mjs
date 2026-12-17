@@ -57,14 +57,17 @@ try{
  const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.doesNotMatch(customerPage,/ავტოსერვის/);assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
  for(const html of [customerPage,mobile]){
   assert.match(html,/class="pfh"/);assert.match(html,/ბოლო მოთხოვნები/);assert.match(html,/მიღებული შეთავაზებები/);
-  assert.match(html,/წინა მარცხენა ფარი/);assert.match(html,/შეთავაზების ნახვა/);assert.match(html,/ძველ ხედზე დაბრუნება/);
+  assert.match(html,/წინა მარცხენა ფარი/);assert.match(html,/შეთავაზების ნახვა/);assert.doesNotMatch(html,/ძველ ხედზე დაბრუნება|ახალ ხედზე გადასვლა|pf-customer-back/);
  }
  for(const role of ['shop','superadmin'])assert.doesNotMatch(render(App,{initialRole:role,initialDemo:true}),/class="pfh"/);
  globalThis.localStorage.getItem=key=>key==='partflow.customer.home.layout'?'legacy':null;
  for(const html of [render(App,{initialRole:'customer',initialDemo:true}),render(MobileCustomer,{testFixture:true})]){
-  assert.doesNotMatch(html,/class="pfh"/);assert.match(html,/ახალ ხედზე გადასვლა/);
+  assert.match(html,/class="pfh"/);assert.doesNotMatch(html,/ძველ ხედზე დაბრუნება|ახალ ხედზე გადასვლა/);
  }
  globalThis.localStorage.getItem=()=>null;
- console.log('PASS: compact customer home, legacy home and role isolation');
+ globalThis.location.search='?view=map';
+ for(const html of [render(App,{initialRole:'customer',initialDemo:true}),render(MobileCustomer,{testFixture:true})])assert.match(html,/aria-label="უკან დაბრუნება"/);
+ globalThis.location.search='';
+ console.log('PASS: compact customer home only, inner-page back and role isolation');
  console.log('PASS: customer-only SOS/scheduled forms, independent driver page and no towing forms in shop/admin panels');
 }finally{await server.close();delete globalThis.document;delete globalThis.location;delete globalThis.localStorage;}

@@ -1,21 +1,15 @@
-import React,{useState} from 'react';
+import React from 'react';
 import {ArrowRight,Car,ChevronRight,CircleDot,ClipboardList,Package,Plus,ShoppingCart,Tag,Truck} from 'lucide-react';
 import {vehicleSummary,isWheelRequest} from './wheel-requests.mjs';
 import {totalPrice} from './marketplace-policy.mjs';
 import {RequestPhoto} from './request-photos';
 import './customer-home.css';
 
-const layoutKey='partflow.customer.home.layout';
-export function useCustomerHomeLayout(){
- const [legacy,setLegacy]=useState(()=>{try{return localStorage.getItem(layoutKey)==='legacy'}catch{return false}});
- const toggle=()=>{const next=!legacy;setLegacy(next);try{localStorage.setItem(layoutKey,next?'legacy':'compact')}catch{}};
- return {legacy,toggle};
-}
 type Row=Record<string,any>;
 type Props={
  requests:Row[],offers:Row[],requestLookup?:Row[],shops?:Row[],loading?:boolean,disabled?:boolean,
  onNew:()=>void,onGarage:()=>void,onRequests:()=>void,onOffers:()=>void,
- onRequest:(r:Row)=>void,onOffer:(o:Row)=>void,onTow:(mode:'sos'|'intercity')=>void,onLegacy:()=>void
+ onRequest:(r:Row)=>void,onOffer:(o:Row)=>void,onTow:(mode:'sos'|'intercity')=>void
 };
 const recent=(rows:Row[])=>[...rows].sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||''))).slice(0,4);
 const price=(n:number)=>new Intl.NumberFormat('ka-GE',{maximumFractionDigits:2}).format(n)+' ₾';
@@ -24,7 +18,7 @@ function Thumbnail({request}:{request?:Row}){
 }
 function requestStatus(r:Row){return r.status==='hidden'?['paused','შეჩერებული']:r.acceptedOfferId?['confirmed','დადასტურებული']:r.status==='open'?['active','აქტიური']:['closed','დახურული']}
 function offerStatus(o:Row){return o.status==='accepted'?['confirmed','დადასტურებული']:o.status==='pending'?['active','მოლოდინში']:o.status==='declined'?['closed','უარყოფილი']:['closed','დახურული']}
-export function CustomerHome({requests,offers,requestLookup=requests,shops=[],loading,disabled,onNew,onGarage,onRequests,onOffers,onRequest,onOffer,onTow,onLegacy}:Props){
+export function CustomerHome({requests,offers,requestLookup=requests,shops=[],loading,disabled,onNew,onGarage,onRequests,onOffers,onRequest,onOffer,onTow}:Props){
  const lookup=new Map(requestLookup.map(r=>[r.id,r]));
  const counts=new Map<string,number>();
  for(const o of offers)counts.set(o.requestId,(counts.get(o.requestId)||0)+1);
@@ -44,6 +38,5 @@ export function CustomerHome({requests,offers,requestLookup=requests,shops=[],lo
    </section>
   </div>
   <div className="pfh-tow"><Truck size={20}/><button onClick={()=>onTow('sos')}>SOS — ევაკუატორის გამოძახება</button><button onClick={()=>onTow('intercity')}>დაგეგმილი გადაყვანა</button></div>
-  <button className="pfh-layout-switch" onClick={onLegacy}>ძველ ხედზე დაბრუნება</button>
  </div>;
 }

@@ -1,7 +1,7 @@
 .pfh{--pfh-primary:#5b3cda;--pfh-text:#15223a;--pfh-muted:#66748b;display:grid;gap:18px;color:var(--pfh-text);font-family:'Noto Sans Georgian',Arial,sans-serif}
 .pfh *{box-sizing:border-box}
 .pfh button{font-family:inherit;min-height:44px}
-.pfh button:focus-visible,.pfh-layout-switch:focus-visible{outline:3px solid #a097fa;outline-offset:2px}
+.pfh button:focus-visible{outline:3px solid #a097fa;outline-offset:2px}
 .pfh-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;position:relative;overflow:hidden;min-height:142px;padding:25px 28px 42px;border-radius:17px;color:white;background:radial-gradient(ellipse at 90% 10%,#567597 0%,#233958 42%,#14213b 82%)}
 .pfh .pfh-hero h1{font-size:clamp(20px,2.6vw,30px);line-height:1.45;letter-spacing:-.6px;margin:0 0 6px;color:white}
 .pfh .pfh-hero p{font-size:13px;line-height:1.6;color:#dce6fa;margin:0}
@@ -44,15 +44,22 @@
 .pfh-tow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;color:#54647e;border-top:1px solid #e1e5ee;padding-top:4px}
 .pfh-tow button{font-size:11px;color:#384960;font-weight:600;padding:4px 0}
 .pfh-tow button:first-of-type{color:#ad393a}
-.pfh-layout-switch{color:#67738a;text-decoration:underline;text-underline-offset:3px;justify-self:center;font-size:11px;padding:9px}
 .mc-app .pfh{gap:15px}
 .mc-app.mc-new-home .mc-header{background:#15223c;color:white;border:0}
 .mc-app.mc-new-home .mc-logo span{color:#91b8ff}
 .mc-app.mc-new-home .mc-logo i{color:#c3d3f0}
 .mc-app.mc-new-home .mc-header-page{color:#d6e1f4}
 .mc-app.mc-new-home .mc-menu-button{color:white;background:#243653;border-color:#53647d}
-.mc-app .pfh .pfh-layout-switch{font-size:11px}
 .mc-app .pfh{--pfh-text:#15223a}
 .mc-app .pfh-lists{grid-template-columns:1fr;gap:13px}
 @media(max-width:1100px){.pfh-lists{grid-template-columns:1fr;gap:14px}}
 @media(max-width:600px){.pfh{gap:14px}.pfh-hero{min-height:125px;padding:18px 15px 35px;border-radius:14px}.pfh-hero>svg{width:73px;height:73px;max-width:25%}.pfh .pfh-hero p{font-size:11px}.pfh-stats{gap:9px;margin:-29px 6px 0}.pfh-stat{min-height:83px;padding:12px 9px;gap:8px}.pfh-stat>svg:first-child{width:24px}.pfh-stat>span{font-size:11px}.pfh-stat-arrow{display:none}.pfh-stat strong{font-size:26px}.pfh-actions{gap:8px}.pfh-actions button{font-size:11px;gap:5px}.pfh .pfh-section-head h2{font-size:14px}.pfh-section-head button{font-size:10px}.pfh-line{padding:10px 9px;gap:8px}.pfh-thumb{width:44px;height:48px}.pfh-row-main>strong{font-size:12px}.pfh .pfh-row-main small{font-size:10px}.pfh button.pfh-view{font-size:10px;padding:6px 9px}.pfh-pill{font-size:9px}.pfh-price{font-size:15px}}
+
+/* Customer-only navigation: leave the menu accessible on every screen. */
+.pf-customer-back{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:0 10px;border:1px solid #dfe4ed;border-radius:10px;background:#fff;color:#4a39ad;font-size:12px;font-weight:700}
+.pf-customer-back:hover{background:#f2efff}
+.mc-has-back .pf-customer-back{padding:0;width:44px}
+.mc-has-back{gap:8px}
+@media(max-width:720px){.breadcrumb .pf-customer-back{padding:0;width:44px}.breadcrumb .pf-customer-back span{display:none}.mc-has-back .mc-header-page{display:none}}
+
+.pf-customer-inner-header,.mc-app .mc-header.mc-has-back{position:sticky;top:0;z-index:20}
