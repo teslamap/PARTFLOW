@@ -1,4 +1,4 @@
-import {ShopFinance} from './shop-finance';
+import {ShopFinance} from './shop-finance-panel';
 import {WheelWorkspace} from './wheel-workspace';
 import {hasWheelSpecialty,isWheelRequest,vehicleSummary} from './wheel-requests.mjs';
 import {offerConditionsFor,shopConditions} from './part-conditions.mjs';
