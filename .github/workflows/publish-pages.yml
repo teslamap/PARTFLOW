@@ -12,6 +12,7 @@ on:
       - 'package-lock.json'
       - 'vite.config.ts'
       - '.github/workflows/publish-pages.yml'
+      - '.github/workflows/test.yml'
   workflow_dispatch:
 permissions:
   actions: read

@@ -32,7 +32,7 @@ jobs:
       - run: npm run test:push
       - run: npm run test:install
       - run: npm run test:android-identity
-      - run: npx firebase-tools emulators:exec --only firestore --project demo-partflow "npm run test:rules && node tests/api-transactions.mjs && node tests/otp-transactions.mjs && node tests/batch-transactions.mjs && node tests/expansion-rules.mjs && node tests/marketplace-rules.mjs && npm run test:towing:rules && npm run test:maps:rules"
+      - run: npx --yes firebase-tools@15.40.0 emulators:exec --only firestore --project demo-partflow "npm run test:rules && node tests/api-transactions.mjs && node tests/otp-transactions.mjs && node tests/batch-transactions.mjs && node tests/expansion-rules.mjs && node tests/marketplace-rules.mjs && npm run test:towing:rules && npm run test:maps:rules"
   browser:
     runs-on: ubuntu-24.04
     steps:
@@ -71,4 +71,4 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Storage, Auth claims, city migration and large live data integration
-        run: npx firebase-tools emulators:exec --only firestore,auth,storage --project demo-partflow "node tests/audit-integration.mjs"
+        run: npx --yes firebase-tools@15.40.0 emulators:exec --only firestore,auth,storage --project demo-partflow "node tests/audit-integration.mjs"
