@@ -57,6 +57,9 @@ try{
  await assertFails(updateDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id),{price:1,updatedAt:serverTimestamp()}));
  await assertFails(getDocs(query(collection(wrong,'pf_chat_cards'),where('offerId','==','r_shop'))));
  await assertSucceeds(answerChatCard(buyer,'buyer',addOn.docs[0].id,'accepted'));assert.equal((await getDoc(doc(shop,'pf_chat_cards',addOn.docs[0].id))).data().status,'accepted');
+ const financeCards=query(collection(shop,'pf_chat_cards'),where('shopId','==','shop'),where('status','==','accepted'));
+ assert.ok((await getDocs(financeCards)).docs.some(s=>s.id===addOn.docs[0].id));
+ await assertFails(getDocs(query(collection(wrong,'pf_chat_cards'),where('shopId','==','shop'),where('status','==','accepted'))));
  assert.equal((await getDoc(doc(buyer,'pf_requests','r'))).data().acceptedOfferId,'r_shop');
  assert.equal((await getDoc(doc(buyer,'pf_orders','r'))).data().confirmationVersion,2);
  await assertSucceeds(writeChatMessage(buyer,'buyer','r_shop','გამოვდივარ'));

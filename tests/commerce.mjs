@@ -40,6 +40,9 @@ try{
  await requestConfirmation(shop,'shop','r1_shop',{price:300,condition:'მეორადი',delivery:'დღეს',note:'ტესტი'});
  await observed(shop,'orders',[where('shopId','==','shop')],()=>confirmOrder(alice,'alice','r1_shop'),rows=>rows.some(x=>x.status==='confirmed'));
  await assertSucceeds(confirmOrder(alice,'alice','r1_shop')); // retry is idempotent
+ const financeOrders=query(collection(shop,'pf_orders'),where('shopId','==','shop'));
+ assert.ok((await getDocs(financeOrders)).docs.some(s=>s.id==='r1'&&s.data().status==='confirmed'));
+ await assertFails(getDocs(query(collection(outsider,'pf_orders'),where('shopId','==','shop'))));
  await assertFails(confirmOrder(outsider,'outsider','r2_shop'));
  await assertFails(getDoc(r(outsider,'orders','r1')));
  await assertSucceeds(getDocs(query(collection(shop,'pf_orders'),where('shopId','==','shop'),orderBy('createdAt','desc'))));
@@ -55,9 +58,7 @@ try{
  for(const status of ['shipped','delivered'])await assertSucceeds(changeOrder(shop,'shop','r1',status,status));
  await assert.rejects(changeOrder(shop,'shop','r1','completed','wrong actor'));
  await assertSucceeds(changeOrder(alice,'alice','r1','completed','მივიღე'));
- const financeOrders=query(collection(shop,'pf_orders'),where('shopId','==','shop'),where('status','==','completed'));
- assert.ok((await getDocs(financeOrders)).docs.some(s=>s.id==='r1'));
- await assertFails(getDocs(query(collection(outsider,'pf_orders'),where('shopId','==','shop'),where('status','==','completed'))));
+ assert.ok((await getDocs(financeOrders)).docs.some(s=>s.id==='r1'&&s.data().status==='completed'));
  await assert.rejects(changeOrder(admin,'admin','r1','confirmed','reopen',{isAdmin:true}));
  await assert.rejects(changeOrder(admin,'admin','r1','cancelled','terminal',{isAdmin:true}));
  const events=await getDocs(collection(alice,'pf_orders','r1','events'));assert.equal(events.size,7);
