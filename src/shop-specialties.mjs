@@ -64,12 +64,14 @@ export function groupShopRuleQueries(rules){
 
 // A global make selection applies to just one transport kind. Query by that
 // kind's category identifiers so the Firestore query also proves the boundary.
-import {categoriesFor,isWildcardBrand,typeOfLabel} from './transport-catalog.mjs';
-export function scopeShopRules(rules,carCategories){
- return rules.flatMap(rule=>{
+import {categoriesFor,isWildcardBrand,typeOfLabel,scopedLabel} from './transport-catalog.mjs';
+import {tireSizeBrand,WHEEL_CATEGORY} from './wheel-requests.mjs';
+export function scopeShopRules(rules,carCategories,tireScopes={}){
+ const scoped=rules.flatMap(rule=>{
   if(!isWildcardBrand(rule.brand))return [rule];
   const type=typeOfLabel(rule.brand);
   const categories=rule.category==='*'?categoriesFor(type,carCategories):[rule.category];
   return categories.map(category=>({...rule,brand:'*',category}));
  });
+ return [...scoped,...Object.keys(tireScopes).filter(type=>['car','moto','special'].includes(type)).map(type=>({brand:tireSizeBrand(type),model:'საბურავი',category:scopedLabel(type,WHEEL_CATEGORY)}))];
 }

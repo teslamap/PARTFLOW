@@ -1,3 +1,4 @@
+import {vehicleSummary} from './wheel-requests.mjs';
 import {OFFER_CONDITIONS} from './part-conditions.mjs';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {collection,doc,onSnapshot,query,where,orderBy,limit,getDocs,startAfter,setDoc,serverTimestamp,writeBatch} from 'firebase/firestore';
@@ -78,7 +79,7 @@ export function ChatWorkspace({data,uid,admin,targetOfferId,notificationReceipts
    {[activity.error,confirmations.error,reads.error,error].filter(Boolean).map((e,i)=><p className="pf-chat-error" role="alert" key={i}>{e}</p>)}
    {!groups.length&&<div className="pf-chat-empty"><MessageSquare size={30}/><p>საუბრები აქ გამოჩნდება მაღაზიის შეთავაზების შემდეგ.</p></div>}
    {(mode==='chats'?groups.filter((r:Row)=>(r.part+' '+r.brand+' '+r.conversations.map((o:Row)=>o.shopName).join(' ')).toLocaleLowerCase().includes(search.toLocaleLowerCase())):[]).map((r:Row)=><div className="pf-chat-group" key={r.id}>
-    <button type="button" className="pf-chat-group-toggle" aria-expanded={expanded.has(r.id)} aria-controls={'chat-group-'+r.id} onClick={()=>toggle(r.id)}><Package size={18}/><span><strong>{r.part}</strong><small>{r.brand} {r.model} · {r.year} · #{r.id.slice(0,6)}</small>{r.acceptedOfferId&&<em>✓ შეკვეთა დადასტურებულია</em>}</span>{expanded.has(r.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>
+    <button type="button" className="pf-chat-group-toggle" aria-expanded={expanded.has(r.id)} aria-controls={'chat-group-'+r.id} onClick={()=>toggle(r.id)}><Package size={18}/><span><strong>{r.part}</strong><small>{vehicleSummary(r)} · #{r.id.slice(0,6)}</small>{r.acceptedOfferId&&<em>✓ შეკვეთა დადასტურებულია</em>}</span>{expanded.has(r.id)?<ChevronDown size={16}/>:<ChevronRight size={16}/>}</button>
     {expanded.has(r.id)&&<div id={'chat-group-'+r.id}>{!r.conversations.length&&<p className="pf-chat-no-offer">შეთავაზებები ჯერ არ არის.</p>}{r.conversations.map((o:Row)=>{
      const s=summaries.get(o.id),c=cards.get(o.id),closed=chatClosed(r,o.id),won=r.acceptedOfferId===o.id;
      const unread=(s&&s.lastSenderId!==uid?Math.max(0,s.version-Number(readVersions.get(o.id)||0)):0)+(c&&shouldNotify(c)&&!seenNotifications.has(cardReceipt(c))&&!closed?1:0);
@@ -125,7 +126,7 @@ function Thread({offer:o,request:r,uid,user,admin,isShop,summary,card,back,activ
  const title=isShop?'მომხმარებელი #'+o.ownerId.slice(0,6):o.shopName;
  return <section className="pf-chat-thread" aria-label={'ჩატი · '+title}>
   <div className="pf-chat-thread-head"><button type="button" className="pf-chat-back" aria-label="საუბრების სიაში დაბრუნება" onClick={back}><ArrowLeft size={20}/></button><div className="pf-chat-avatar">{isShop?'მ':title.slice(0,2)}</div><div className="pf-chat-person"><h3>{title}</h3><small>მოთხოვნა #{r.id.slice(0,6)}</small></div>{admins.rows.length>0&&<span className="pf-chat-admin-badge"><ShieldCheck size={14}/>ადმინი ჩართულია</span>}</div>
-  <div className="pf-chat-request-strip"><Package size={19}/><div><strong>{r.part}</strong><small>{r.brand} {r.model} · {r.year} · {r.category}</small></div>{card?<button type="button" className={'pf-chat-order-status '+(won?'confirmed':'')} onClick={()=>setShowOrderCards(true)} aria-haspopup="dialog">{won?'შეკვეთა დადასტურებულია':card.status==='pending'?'შეკვეთა დასადასტურებელია':closed?'საუბარი დახურულია':'მოლაპარაკება'}</button>:<span>{closed?'საუბარი დახურულია':'მოლაპარაკება'}</span>}</div>
+  <div className="pf-chat-request-strip"><Package size={19}/><div><strong>{r.part}</strong><small>{vehicleSummary(r)} · {r.category}</small></div>{card?<button type="button" className={'pf-chat-order-status '+(won?'confirmed':'')} onClick={()=>setShowOrderCards(true)} aria-haspopup="dialog">{won?'შეკვეთა დადასტურებულია':card.status==='pending'?'შეკვეთა დასადასტურებელია':closed?'საუბარი დახურულია':'მოლაპარაკება'}</button>:<span>{closed?'საუბარი დახურულია':'მოლაპარაკება'}</span>}</div>
   <div className="pf-chat-message-area" ref={log} role="log" aria-live="polite" aria-label="მიმოწერა">
    {more&&<button type="button" className="pf-chat-older" disabled={loadingOld} onClick={()=>void loadOlder()}>{loadingOld?'იტვირთება…':'ძველი შეტყობინებები'}</button>}
    {!combined.length&&<div className="pf-chat-empty"><p>დაიწყე საუბარი შეთავაზების შესახებ.</p></div>}

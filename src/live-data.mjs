@@ -1,6 +1,7 @@
+import {tireWitnesses} from './wheel-requests.mjs';
 import {groupShopRuleQueries,scopeShopRules} from './shop-specialties.mjs';
 import {searchExpanded} from './search-expansion.mjs';
-import {collection,doc,query,where,orderBy,limit,onSnapshot} from 'firebase/firestore';
+import {collection,doc,query,where,orderBy,limit,onSnapshot,updateDoc} from 'firebase/firestore';
 import {CATEGORIES,sortCategories} from './core.mjs';
 
 const row=(id,d)=>({...d,id,createdAt:d.createdAt?.toDate?.().toISOString()||'',...(d.rulesMap?{rules:Object.keys(d.rulesMap).filter(k=>d.rulesMap[k]===true).map(k=>{const [brand,model,category]=k.split('~');return {brand,model,category}})}:{})});
@@ -10,7 +11,7 @@ const unique=values=>[...new Map(values.flat().map(v=>[v.id,v])).values()];
 // Rebuild listeners when role or shop specializations change, and detach on logout.
 export function subscribePanelData(db,identity,next,error,{panel='customer',pageSize=100,cityVisibility=false}={}){
  const isShop=panel==='shop',isCustomer=['customer','mobile-customer'].includes(panel),adminPanel=panel==='superadmin';
- let stopped=false,generation=0,profile=null,shop=null,profileReady=false,shopReady=!isShop,signature='',children=[];
+ let tireSyncAttempt='',stopped=false,generation=0,profile=null,shop=null,profileReady=false,shopReady=!isShop,signature='',children=[];
  function rootError(e){if(stopped)return;generation++;children.forEach(stop=>stop());children=[];signature='';profileReady=false;shopReady=!isShop;profile=null;shop=null;next({user:identity,shop:null,categories:CATEGORIES,requests:[],offers:[],archives:[],shops:[],users:[]});error(e)}
  const own=c=>doc(db,'pf_'+c,identity.id);
  function rebuild(){
@@ -55,7 +56,7 @@ export function subscribePanelData(db,identity,next,error,{panel='customer',page
   function startShopRequests(newCategories){
    if(!isShop||shop?.status!=='approved'||shop?.businessType==='auto_service')return;
    const rules=row(identity.id,shop).rules;
-   const scoped=shopFiltersStarted?scopeShopRules(rules.filter(r=>r.brand==='*'&&r.category==='*'),newCategories):scopeShopRules(rules,newCategories);
+   const scoped=shopFiltersStarted?scopeShopRules(rules.filter(r=>r.brand==='*'&&r.category==='*'),newCategories):scopeShopRules(rules,newCategories,shop.tireScopes);
    shopFiltersStarted=true;
    for(const [i,group] of groupShopRuleQueries(scoped).entries()){
     const filters=[where('status','in',['open','closed'])];for(const k of ['brand','model','category']){const values=group[k];if(!values.includes('*'))filters.push(values.length===1?where(k,'==',values[0]):where(k,'in',values));}
@@ -86,6 +87,8 @@ export function subscribePanelData(db,identity,next,error,{panel='customer',page
  const roots=[
   onSnapshot(own('members'),s=>{if(stopped)return;profile=s.exists()?row(s.id,s.data()):{...identity,role:'customer'};if(identity.claimsOnly===true)profile.role=identity.role;profileReady=true;rebuild()},rootError)
  ];
- if(isShop)roots.push(onSnapshot(own('shops'),s=>{if(stopped)return;shop=s.exists()&&s.data().businessType!=='auto_service'?s.data():null;shopReady=true;rebuild()},rootError));
+ if(isShop)roots.push(onSnapshot(own('shops'),s=>{if(stopped)return;shop=s.exists()&&s.data().businessType!=='auto_service'?s.data():null;shopReady=true;rebuild();
+  if(shop?.status==='approved'){const witnesses=tireWitnesses(row(identity.id,shop).rules||[]),key=JSON.stringify(witnesses);if(Object.keys(witnesses).length&&key!==JSON.stringify(shop.tireScopes||{})&&key!==tireSyncAttempt){tireSyncAttempt=key;void updateDoc(own('shops'),{tireScopes:witnesses}).catch(()=>{/* older deployed rules: next visit will retry */})}}
+ },rootError));
  return()=>{stopped=true;generation++;roots.forEach(stop=>stop());children.forEach(stop=>stop())};
 }

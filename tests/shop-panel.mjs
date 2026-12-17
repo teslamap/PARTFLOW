@@ -78,3 +78,14 @@ assert.throws(()=>validateRequest({...rimFields,rimHoles:''}));
 assert.match(validateRequest({...rimFields,wheelKind:'საბურავი და დისკი'}).part,/225\/45 R18.*18″ 8J/);
 assert.throws(()=>validateRequest({...tireFields,category:'განათება'}),'ordinary requests still require engine, part and description');
 console.log('PASS structured tire/rim form validation, legacy request compatibility and ordinary request validation');
+
+const {tireWitnesses,tireSizeBrand,isSizeTire}=await import('../src/wheel-requests.mjs');
+const sizeOnly=validateRequest({...tireFields,brand:undefined,model:undefined,year:undefined});
+assert.equal(sizeOnly.year,0);assert.ok(isSizeTire(sizeOnly));
+assert.equal(sizeOnly.brand,tireSizeBrand('car'));
+assert.ok(matches(sizeOnly,[{brand:'BMW',model:'X5',category:'საბურავები და დისკები'}]));
+assert.ok(!matches(sizeOnly,[{brand:'BMW',model:'X5',category:'განათება'}]));
+assert.ok(!matches(sizeOnly,[{brand:'მოტო · Honda',model:'*',category:'*'}]));
+assert.deepEqual(tireWitnesses([{brand:'BMW',model:'X5',category:'საბურავები და დისკები'}]),{car:'BMW~X5~საბურავები და დისკები'});
+assert.throws(()=>validateRequest({...rimFields,brand:undefined,model:undefined,year:undefined}));
+console.log('PASS size-only tires route across brands, not across unrelated categories or transport types');

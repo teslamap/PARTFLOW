@@ -1,4 +1,4 @@
-import {displayLabel} from './transport-catalog.mjs';
+import {displayLabel,typeOfLabel,scopedLabel} from './transport-catalog.mjs';
 export const WHEEL_CATEGORY='საბურავები და დისკები';
 export const isWheelRequest=r=>displayLabel(r?.category||'')===WHEEL_CATEGORY;
 export const hasWheelSpecialty=shop=>Boolean(shop?.rules?.some(r=>r.category==='*'||isWheelRequest(r)));
@@ -39,4 +39,14 @@ export function wheelTitle(d){
  const title=[kind,...details,qty+' ცალი',season].filter(Boolean).join(' · ');
  if(title.length>120)throw Error('ზომების აღწერა ზედმეტად გრძელია');
  return title;
+}
+
+// A typed, size-only tire request deliberately has no associated vehicle.
+export const TIRE_SIZE_BRAND='ზომით ძებნა';
+export const tireSizeBrand=type=>scopedLabel(type,TIRE_SIZE_BRAND);
+export const isSizeTire=r=>isWheelRequest(r)&&r?.brand===tireSizeBrand(typeOfLabel(r.category))&&r?.model==='საბურავი';
+export const vehicleSummary=r=>isSizeTire(r)?'ზომით ძებნა':[`${r.brand||''} ${r.model||''}`.trim(),r.year||''].filter(Boolean).join(' · ');
+export function tireWitnesses(rules=[]){
+ const out={};for(const r of rules){const type=typeOfLabel(r.brand);if((r.category==='*'||isWheelRequest(r)&&typeOfLabel(r.category)===type)&&!out[type])out[type]=[r.brand,r.model,r.category].join('~')}
+ return out;
 }

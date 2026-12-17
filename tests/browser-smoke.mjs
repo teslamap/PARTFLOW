@@ -96,6 +96,7 @@ try{
    await category.waitFor();
    await category.selectOption('საბურავები და დისკები');
    assert.equal(await page.locator('[name="part"]').count(),0);
+   assert.equal(await page.locator('[name="brand"],[name="model"],[name="year"]').count(),0);
    assert.equal(await page.locator('[name="engine"]').count(),0);
    assert.equal(await page.locator('[name="vin"]').count(),0);
    await page.locator('[name="tireWidth"]').fill('225');
@@ -106,6 +107,7 @@ try{
    await page.waitForFunction(()=>document.querySelector('#result').textContent.includes('225/45 R18'));
    await page.locator('[name="wheelKind"]').selectOption('დისკი');
    assert.equal(await page.locator('[name="tireWidth"]').count(),0);
+   assert.equal(await page.locator('[name="brand"][required],[name="model"][required],[name="year"][required]').count(),3);
    await page.locator('[name="rimDiameter"]').fill('18');
    await page.locator('[name="rimWidth"]').fill('8');
    await page.locator('[name="rimHoles"]').selectOption('5');

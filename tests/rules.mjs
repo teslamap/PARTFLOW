@@ -71,6 +71,23 @@ for(const [type,map] of [['car',{'*~*~*':true}],['moto',{'@moto~*~*':true}],['sp
  }
 }
 
+
+const tireDb=env.authenticatedContext('tire_shop',{email:'tire@example.com',email_verified:true}).firestore();
+await assertSucceeds(setDoc(doc(tireDb,'pf_members','tire_shop'),member));
+await assertSucceeds(setDoc(doc(tireDb,'pf_shops','tire_shop'),{...s,ownerId:'tire_shop',rulesMap:{'BMW~X5~საბურავები და დისკები':true}}));
+await assertSucceeds(updateDoc(doc(owner,'pf_shops','tire_shop'),{status:'approved'}));
+const sizeOnly={...r,brand:'ზომით ძებნა',model:'საბურავი',year:0,engine:'არ არის მითითებული',vin:'',category:'საბურავები და დისკები',part:'საბურავი · 225/45 R18 · 4 ცალი'};
+await assertSucceeds(setDoc(doc(alice,'pf_requests/size_only'),sizeOnly));
+await assertFails(setDoc(doc(alice,'pf_requests/size_forged'),{...sizeOnly,category:'განათება'}));
+await assertFails(getDoc(doc(tireDb,'pf_requests/size_only')));
+await assertFails(updateDoc(doc(tireDb,'pf_shops/tire_shop'),{tireScopes:{car:'BMW~X5~განათება'}}));
+await assertFails(updateDoc(doc(tireDb,'pf_shops/tire_shop'),{tireScopes:{moto:'BMW~X5~საბურავები და დისკები'}}));
+await assertSucceeds(updateDoc(doc(tireDb,'pf_shops/tire_shop'),{tireScopes:{car:'BMW~X5~საბურავები და დისკები'}}));
+await assertSucceeds(getDoc(doc(tireDb,'pf_requests/size_only')));
+await assertSucceeds(getDocs(query(collection(tireDb,'pf_requests'),where('brand','==','ზომით ძებნა'),where('model','==','საბურავი'),where('category','==','საბურავები და დისკები'),where('status','in',['open','closed']))));
+await assertFails(getDoc(doc(shop,'pf_requests/size_only')));
+await assertSucceeds(getDoc(doc(typed('car'),'pf_requests/size_only')));
+await assertFails(getDoc(doc(typed('moto'),'pf_requests/size_only')));
 const mixedTypesQuery=db=>query(collection(db,'pf_requests'),where('category','in',[kinds.moto.category,kinds.special.category]),where('status','in',['open','closed']));
 await assertSucceeds(getDocs(mixedTypesQuery(typed('mixed'))));
 await assertFails(getDocs(mixedTypesQuery(typed('car'))));
@@ -85,6 +102,9 @@ await assertSucceeds(getDocs(query(collection(shop,'pf_requests'),where('brand',
 await assertFails(getDocs(query(collection(shop,'pf_requests'),where('brand','==','Toyota'),where('model','in',['Prius','Yaris']),where('category','==','განათება'),where('status','in',['open','closed']))));
 await assertSucceeds(getDocs(query(collection(alice,'pf_requests'),where('ownerId','==','alice'))));
 const o={requestId:'r1',ownerId:'alice',shopId:'shop',shopName:'Test Shop',price:350,condition:'მეორადი',delivery:'დღეს',note:'კარგი მდგომარეობა',status:'pending',createdAt:serverTimestamp()};
+await assertSucceeds(createOfferRecord(tireDb,'size_only','tire_shop',{...o,requestId:'size_only',shopId:'tire_shop'}));
+await assertFails(createOfferRecord(shop,'size_only','shop',{...o,requestId:'size_only'}));
+
 await assertFails(updateDoc(doc(typed('car'),'pf_shops/type_car'),{partConditions:[],status:'pending'}));
 await assertSucceeds(updateDoc(doc(typed('car'),'pf_shops/type_car'),{partConditions:['ახალი'],status:'pending'}));
 await assertSucceeds(updateDoc(doc(owner,'pf_shops/type_car'),{status:'approved'}));
