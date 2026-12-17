@@ -44,7 +44,7 @@ await assertFails(setDoc(doc(shop,'pf_shops/shop'),{...s,status:'approved'}));
 await assertSucceeds(setDoc(doc(shop,'pf_shops/shop'),s));
 await assertFails(updateDoc(doc(shop,'pf_shops/shop'),{status:'approved'}));
 await assertSucceeds(updateDoc(doc(owner,'pf_shops/shop'),{status:'approved'}));
-const many=Array.from({length:10},(_,i)=>({brand:'Toyota',model:'Prius',category:i===0?'განათება':'კატეგორია'+i}));
+const many=['Prius','Camry','Corolla','RAV4'].flatMap(model=>Array.from({length:10},(_,i)=>({brand:'Toyota',model,category:i===0?'განათება':'კატეგორია'+i})));
 await assertSucceeds(updateDoc(doc(shop,'pf_shops/shop'),{rulesMap:Object.fromEntries(many.map(r=>[[r.brand,r.model,r.category].join('~'),true])),status:'pending'}));
 await assertSucceeds(updateDoc(doc(owner,'pf_shops/shop'),{status:'approved'}));
 const r={ownerId:'alice',brand:'Toyota',model:'Prius',year:2015,engine:'1.8',vin:'',category:'განათება',part:'ფარი',description:'მარცხენა ფარი',city:'თბილისი',condition:'მეორადი',budget:400,photos:[],status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:serverTimestamp()};
@@ -55,6 +55,8 @@ await assertFails(getDoc(doc(wrong,'pf_requests/r1')));
 await assertFails(getDoc(doc(anon,'pf_requests/r1')));
 await assertFails(getDocs(collection(shop,'pf_requests')));
 await assertSucceeds(getDocs(query(collection(shop,'pf_requests'),where('brand','==','Toyota'),where('model','==','Prius'),where('category','==','განათება'),where('status','in',['open','closed']))));
+await assertSucceeds(getDocs(query(collection(shop,'pf_requests'),where('brand','==','Toyota'),where('model','in',['Prius','Camry']),where('category','in',['განათება','კატეგორია1']),where('status','in',['open','closed']))));
+await assertFails(getDocs(query(collection(shop,'pf_requests'),where('brand','==','Toyota'),where('model','in',['Prius','Yaris']),where('category','==','განათება'),where('status','in',['open','closed']))));
 await assertSucceeds(getDocs(query(collection(alice,'pf_requests'),where('ownerId','==','alice'))));
 const o={requestId:'r1',ownerId:'alice',shopId:'shop',shopName:'Test Shop',price:350,condition:'მეორადი',delivery:'დღეს',note:'კარგი მდგომარეობა',status:'pending',createdAt:serverTimestamp()};
 // Regression: the old transaction failed before its first write because the

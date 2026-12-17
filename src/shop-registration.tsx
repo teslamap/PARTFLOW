@@ -6,6 +6,7 @@ import {mutate} from './data';
 import {businessType,canOpenShopPanel} from './business.mjs';
 import {CATEGORIES,CITIES,VEHICLES,sortCategories,validateRules,cleanText} from './core.mjs';
 import App from './partflow';
+import {buildSpecialtyRules,selectionFromRules} from './shop-specialties.mjs';
 
 type Rule={brand:string,model:string,category:string};
 type Draft={name:string,city:string,phone:string,rules:Rule[]};
@@ -27,17 +28,63 @@ export function useShopCategories(enabled:boolean){
 export function ShopRegistrationFields({rules,setRules,categories=CATEGORIES,draft}:{
  rules:Rule[],setRules:(rules:Rule[])=>void,categories?:string[],draft?:Draft|null
 }){
- const [brand,setBrand]=useState(''),[model,setModel]=useState(''),[category,setCategory]=useState('');
+ const brands=Object.keys(VEHICLES);
+ const [selection,setSelection]=useState(()=>selectionFromRules(rules));
+ const [expanded,setExpanded]=useState<string|null>(null);
+ const vehicles=selection.vehicles as Record<string,string[]>,chosen=selection.categories as string[];
+ const allBrands=Object.hasOwn(vehicles,'*');
+ function change(nextVehicles:Record<string,string[]>,nextCategories:string[]){
+  setSelection({vehicles:nextVehicles,categories:nextCategories});setRules(buildSpecialtyRules(nextVehicles,nextCategories));
+ }
+ function toggleBrand(brand:string,checked:boolean){
+  if(brand==='*'){change(checked?{'*':['*']}:{},chosen);setExpanded(null);return}
+  const next={...vehicles};delete next['*'];
+  if(checked){next[brand]=[];setExpanded(brand)}else{delete next[brand];if(expanded===brand)setExpanded(null)}
+  change(next,chosen);
+ }
+ function toggleModel(brand:string,model:string,checked:boolean){
+  const old=vehicles[brand]||[];
+  const next=model==='*'?(checked?['*']:[]):checked?[...old.filter(m=>m!=='*'),model]:old.filter(m=>m!==model);
+  change({...vehicles,[brand]:next},chosen);
+ }
+ function toggleCategory(category:string,checked:boolean){
+  change(vehicles,category==='*'?(checked?['*']:[]):checked?[...chosen.filter(c=>c!=='*'),category]:chosen.filter(c=>c!==category));
+ }
  return <fieldset className="shop-registration-fields"><legend>მაღაზიის პარამეტრები *</legend>
   <label>მაღაზიის დასახელება<input name="shopName" defaultValue={draft?.name} required maxLength={100}/></label>
   <label>ქალაქი<select name="shopCity" defaultValue={draft?.city||''} required><option value="" disabled>აირჩიე ქალაქი</option>{CITIES.map((c:string)=><option key={c}>{c}</option>)}</select></label>
   <label>ტელეფონი<input name="shopPhone" type="tel" defaultValue={draft?.phone} required maxLength={30} minLength={9} placeholder="+995 5XX XX XX XX"/></label>
-  <div className="shop-specialties"><b>სპეციალიზაცია *</b><p className="muted">დაამატე მინიმუმ ერთი მარკის, მოდელისა და ნაწილის კატეგორიის კომბინაცია.</p>
-   <label>მარკა<select aria-label="მარკა" value={brand} onChange={e=>{setBrand(e.target.value);setModel(e.target.value==='*'?'*':'')}}><option value="" disabled>აირჩიე მარკა</option><option value="*">ყველა მარკა</option>{Object.keys(VEHICLES).map(b=><option key={b}>{b}</option>)}</select></label>
-   <label>მოდელი<select aria-label="მოდელი" value={model} disabled={!brand||brand==='*'} onChange={e=>setModel(e.target.value)}><option value="" disabled>აირჩიე მოდელი</option><option value="*">ყველა მოდელი</option>{((VEHICLES as Record<string,string[]>)[brand]||[]).map(m=><option key={m}>{m}</option>)}</select></label>
-   <label>კატეგორია<select aria-label="კატეგორია" value={category} onChange={e=>setCategory(e.target.value)}><option value="" disabled>აირჩიე კატეგორია</option><option value="*">ყველა კატეგორია</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
-   <button className="secondary" type="button" disabled={!brand||!model||!category||rules.length>=10||rules.some(r=>r.brand===brand&&r.model===model&&r.category===category)} onClick={()=>setRules([...rules,{brand,model,category}])}>სპეციალიზაციის დამატება</button>
-   {rules.map((r,i)=><div className="rule" key={i}><span>{r.brand==='*'?'ყველა მარკა':r.brand} / {r.model==='*'?'ყველა მოდელი':r.model} / {r.category==='*'?'ყველა კატეგორია':r.category}</span><button type="button" aria-label="სპეციალიზაციის ამოშლა" onClick={()=>setRules(rules.filter((_,j)=>i!==j))}>×</button></div>)}
+  <div className="shop-specialties"><b>სპეციალიზაცია *</b><p className="muted">მონიშნე მარკები, მათთვის საჭირო მოდელები და ნაწილის კატეგორიები.</p>
+   <section className="shop-choice-group" aria-label="ავტომობილის მარკები">
+    <h3>ავტომობილის მარკები</h3>
+    <div className="shop-choice-list">
+     <label className="shop-choice-row shop-choice-all"><input type="checkbox" checked={allBrands} onChange={e=>toggleBrand('*',e.target.checked)}/><span>ყველა მარკა</span></label>
+     {!allBrands&&brands.map(brand=>{
+      const selected=Object.hasOwn(vehicles,brand),models=vehicles[brand]||[],open=selected&&expanded===brand;
+      return <div className={'shop-choice-brand'+(open?' is-open':'')} key={brand}>
+       <div className="shop-choice-brand-row">
+        <label className="shop-choice-row"><input type="checkbox" checked={selected} onChange={e=>toggleBrand(brand,e.target.checked)}/><span>{brand}</span></label>
+        {selected&&<button type="button" className="shop-choice-edit" aria-expanded={open} aria-label={brand+' მოდელების შეცვლა'} onClick={()=>setExpanded(open?null:brand)}><span>{models.includes('*')?'ყველა მოდელი':models.length?models.length+' მოდელი':'აირჩიე მოდელები'}</span><span aria-hidden="true">{open?'⌃':'⌄'}</span></button>}
+       </div>
+       {open&&<div className="shop-model-panel" role="group" aria-label={brand+' მოდელები'}>
+        <div className="shop-model-title">{brand} — მოდელები</div>
+        <div className="shop-model-list">
+         <label className="shop-choice-row shop-choice-all"><input type="checkbox" checked={models.includes('*')} onChange={e=>toggleModel(brand,'*',e.target.checked)}/><span>ყველა მოდელი</span></label>
+         {!models.includes('*')&&((VEHICLES as Record<string,string[]>)[brand]||[]).map(model=><label key={model} className="shop-choice-row"><input type="checkbox" checked={models.includes(model)} onChange={e=>toggleModel(brand,model,e.target.checked)}/><span>{model}</span></label>)}
+        </div>
+        <button type="button" className="primary shop-choice-done" disabled={!models.length} onClick={()=>setExpanded(null)}>დასრულება</button>
+       </div>}
+      </div>
+     })}
+    </div>
+   </section>
+   <section className="shop-choice-group" aria-label="ნაწილების კატეგორიები">
+    <h3>ნაწილების კატეგორიები</h3>
+    <div className="shop-choice-list shop-category-list">
+     <label className="shop-choice-row shop-choice-all"><input type="checkbox" checked={chosen.includes('*')} onChange={e=>toggleCategory('*',e.target.checked)}/><span>ყველა კატეგორია</span></label>
+     {!chosen.includes('*')&&categories.map(category=><label key={category} className="shop-choice-row"><input type="checkbox" checked={chosen.includes(category)} onChange={e=>toggleCategory(category,e.target.checked)}/><span>{category}</span></label>)}
+    </div>
+   </section>
   </div>
  </fieldset>
 }
