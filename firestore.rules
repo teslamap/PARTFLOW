@@ -109,7 +109,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
           && resource.data.status!='suspended'
           && request.resource.data.status in (serviceBusiness(resource.data)?['pending','pending_approval']:['pending'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','city','phone','rulesMap','partConditions','tireScopes','status','businessType','mapLocation','mapAddress']))
-        || (signed() && resource.data.ownerId==request.auth.uid && resource.data.status=='approved' && !serviceBusiness(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tireScopes']))
+        || (signed() && resource.data.ownerId==request.auth.uid && resource.data.status=='approved' && !serviceBusiness(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tireScopes']) && request.resource.data.diff(resource.data).affectedKeys().hasAll(['tireScopes']))
         || (superadmin() && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']) && (!request.resource.data.keys().hasAny(['packageId']) || request.resource.data.packageId==null || (request.resource.data.packageId is string && exists(/databases/$(database)/documents/pf_packages/$(request.resource.data.packageId)))))
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['mapLocation','mapAddress']))
         || (!serviceBusiness(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
