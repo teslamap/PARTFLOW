@@ -282,11 +282,14 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     function chatOpen(d){let r=get(/databases/$(database)/documents/pf_requests/$(d.requestId)).data;return !deleting(d.requestId) && !chatDeletionPending(d.offerId) && !offerDeletionPending(d.offerId) && !shopIdentityDeletionPending(d.shopId) && r.status!='hidden' && (r.status=='open'||r.acceptedOfferId==d.offerId);}
     function offerFields(d){let o=get(/databases/$(database)/documents/pf_offers/$(d.offerId)).data;return d.requestId==o.requestId && d.ownerId==o.ownerId && d.shopId==o.shopId;}
     function validMessage(d){return d.keys().hasAll(['offerId','requestId','ownerId','shopId','senderId','recipientId','text','createdAt']) && d.keys().hasOnly(['offerId','requestId','ownerId','shopId','senderId','recipientId','text','createdAt','kind','senderName','recipientIds']) && text(d.offerId,300) && text(d.requestId,128) && text(d.ownerId,128) && text(d.shopId,128) && text(d.senderId,128) && text(d.recipientId,128) && text(d.text,2000) && d.createdAt==request.time && ((!d.keys().hasAny(['kind','senderName','recipientIds']))||(d.kind in ['admin','admin_join']&&text(d.senderName,100)&&d.recipientIds is list&&d.recipientIds.size()==2&&d.recipientIds[0]==d.ownerId&&d.recipientIds[1]==d.shopId));}
-    function messageOffer(d,id){
+    function adminMessageOffer(d,id){
       let j=getAfter(/databases/$(database)/documents/pf_chat_admins/$(d.offerId+'_'+request.auth.uid));
+      return d.get('kind','') in ['admin','admin_join'] && admin() && d.senderName==get(/databases/$(database)/documents/pf_members/$(request.auth.uid)).data.name && d.recipientId==d.ownerId && j.data.adminId==request.auth.uid && j.data.offerId==d.offerId && (d.kind!='admin_join'||(j.data.messageId==id&&d.text=='ადმინისტრატორი შემოუერთდა ჩატს'));
+    }
+    function messageOffer(d,id){
       return offerFields(d) && d.ownerId!=d.shopId && d.senderId==request.auth.uid && (
         (!d.keys().hasAny(['kind']) && participant(d) && ((d.senderId==d.ownerId&&d.recipientId==d.shopId)||(d.senderId==d.shopId&&d.recipientId==d.ownerId))) ||
-        (d.get('kind','') in ['admin','admin_join'] && admin() && d.senderName==get(/databases/$(database)/documents/pf_members/$(request.auth.uid)).data.name && d.recipientId==d.ownerId && j.data.adminId==request.auth.uid && j.data.offerId==d.offerId && (d.kind!='admin_join'||(j.data.messageId==id&&d.text=='ადმინისტრატორი შემოუერთდა ჩატს')))
+        (d.get('kind','') in ['admin','admin_join'] && adminMessageOffer(d,id))
       );
     }
     match /pf_messages/{id} {
