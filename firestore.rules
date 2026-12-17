@@ -90,14 +90,14 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
       // Collection queries cannot resolve per-document job paths. Pending shops are suspended by the worker.
       allow list: if readableShop();
       allow delete: if superadmin() && adminDeletionPending('shop',uid);
-      allow create: if signed()&&!businessDeletionPending(uid,request.resource.data.get('ownerId',''))&&validShop(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&uid==request.auth.uid&&!serviceBusiness(request.resource.data)&&!request.resource.data.keys().hasAny(['parentShopId'])&&request.resource.data.status=='pending'&&!request.resource.data.keys().hasAny(['reviewReason','reviewedBy','reviewedAt'])&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
+      allow create: if signed()&&request.auth.token.get('email_verified',false)==true&&!businessDeletionPending(uid,request.resource.data.get('ownerId',''))&&validShop(request.resource.data)&&request.resource.data.ownerId==request.auth.uid&&uid==request.auth.uid&&!serviceBusiness(request.resource.data)&&!request.resource.data.keys().hasAny(['parentShopId'])&&request.resource.data.status=='pending'&&!request.resource.data.keys().hasAny(['reviewReason','reviewedBy','reviewedAt'])&&request.resource.data.createdAt==request.time&&!request.resource.data.keys().hasAny(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']);
       allow update: if !businessDeletionPending(uid,resource.data.get('ownerId',''))&&validShop(request.resource.data)
         && request.resource.data.ownerId==resource.data.ownerId
         && request.resource.data.createdAt==resource.data.createdAt
         && request.resource.data.get('parentShopId','')==resource.data.get('parentShopId','')
         && request.resource.data.get('businessType','parts_shop')==resource.data.get('businessType','parts_shop')
         && ((signed() && resource.data.ownerId==request.auth.uid
-          && (!serviceBusiness(resource.data)||resource.data.status!='suspended')
+          && resource.data.status!='suspended'
           && request.resource.data.status in (serviceBusiness(resource.data)?['pending','pending_approval']:['pending'])
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','city','phone','rulesMap','status','businessType','mapLocation','mapAddress']))
         || (superadmin() && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packageId','packageAssignedAt','packageExpiresAt','packagePriceOverride']) && (!request.resource.data.keys().hasAny(['packageId']) || request.resource.data.packageId==null || (request.resource.data.packageId is string && exists(/databases/$(database)/documents/pf_packages/$(request.resource.data.packageId)))))

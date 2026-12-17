@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {businessType,submissionState,reviewFields,legacyBusinessPatch} from '../src/business.mjs';
+import {businessType,submissionState,reviewFields,legacyBusinessPatch,canOpenShopPanel} from '../src/business.mjs';
 assert.equal(businessType({status:'approved'}),'parts_shop');
 assert.equal(submissionState('auto_service'),'pending');
 assert.throws(()=>submissionState('superadmin'));
@@ -18,3 +18,12 @@ for(const status of ['pending','approved','suspended']){
 assert.equal(legacyBusinessPatch({businessType:'auto_service'}),null);
 assert.equal(legacyBusinessPatch({businessType:'unknown'}),null);
 console.log('Business policy and idempotent migration tests passed');
+
+const approved={ownerId:'shop',status:'approved'};
+assert.equal(canOpenShopPanel(approved,'shop',true),true);
+for(const status of ['pending','suspended','rejected'])assert.equal(canOpenShopPanel({...approved,status},'shop',true),false);
+assert.equal(canOpenShopPanel(approved,'shop',false),false);
+assert.equal(canOpenShopPanel(approved,'other',true),false);
+assert.equal(canOpenShopPanel(null,'shop',true),false);
+assert.equal(canOpenShopPanel(undefined,'shop',true),false);
+assert.equal(canOpenShopPanel({...approved,businessType:'auto_service'},'shop',true),false);

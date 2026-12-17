@@ -21,6 +21,19 @@ try{
   if(name==='services')assert.equal(new URL(page.url()).pathname,'/PARTFLOW/customer.html');
   assert.equal(await page.locator('a[href*="services.html"]').count(),0);
   assert.equal(await page.locator('.demo-toggle,.demo-banner,.mc-demo,.mc-demo-link,a[href*="demo=1"]').count(),0,name+' exposes demo UI');
+  if(name==='shop'){
+    assert.equal(await page.locator('.sidebar').count(),0);
+    await page.getByRole('button',{name:'არ გაქვს ანგარიში? დარეგისტრირდი'}).click();
+    for(const field of ['shopName','shopCity','shopPhone'])assert.equal(await page.locator('[name="'+field+'"][required]').count(),1);
+    assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isDisabled(),true);
+    await page.getByLabel('მარკა',{exact:true}).selectOption('Toyota');
+    await page.getByLabel('მოდელი',{exact:true}).selectOption('*');
+    await page.getByLabel('კატეგორია',{exact:true}).selectOption('*');
+    await page.getByRole('button',{name:'სპეციალიზაციის დამატება'}).click();
+    assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isEnabled(),true);
+    await page.getByRole('button',{name:'სპეციალიზაციის ამოშლა'}).click();
+    assert.equal(await page.getByRole('button',{name:'რეგისტრაცია',exact:true}).isDisabled(),true);
+  }
   assert.deepEqual(errors,[],name+' JS errors');assert.deepEqual(missing,[],name+' missing local assets');await page.close();console.log('PASS browser smoke: '+name);
  }
  const removed=await browser.newPage();

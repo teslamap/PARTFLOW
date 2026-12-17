@@ -13,8 +13,8 @@ try{
  await env.clearFirestore();
  const admin=env.authenticatedContext('founder',{email:'suloanani1@gmail.com',email_verified:true}).firestore();
  const buyer=env.authenticatedContext('buyer',{email:'buyer@example.com'}).firestore();
- const shop=env.authenticatedContext('store',{email:'store@example.com'}).firestore();
- const wrong=env.authenticatedContext('other',{email:'other@example.com'}).firestore();
+ const shop=env.authenticatedContext('store',{email:'store@example.com',email_verified:true}).firestore();
+ const wrong=env.authenticatedContext('other',{email:'other@example.com',email_verified:true}).firestore();
  for(const [id,db,role] of [['founder',admin,'superadmin'],['buyer',buyer,'customer'],['store',shop,'customer'],['other',wrong,'customer']])await setDoc(doc(db,'pf_members',id),{name:id,role,createdAt:serverTimestamp()});
  const shopData=(id,rulesMap)=>({ownerId:id,name:id,city:'თბილისი',phone:'555000000',status:'pending',rulesMap,createdAt:serverTimestamp()});
  await setDoc(doc(shop,'pf_shops/store'),shopData('store',{'Toyota~Prius~განათება':true,'Toyota~*~განათება':true}));

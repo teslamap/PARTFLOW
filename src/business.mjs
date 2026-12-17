@@ -14,3 +14,7 @@ export function reviewFields(actor, status, reason, timestamp) {
 export function legacyBusinessPatch(data) {
   return Object.hasOwn(data,'businessType') ? null : {businessType:'parts_shop'};
 }
+
+export function canOpenShopPanel(shop,uid,emailVerified){
+ return emailVerified===true && shop?.status==='approved' && shop.ownerId===uid && businessType(shop)==='parts_shop';
+}
