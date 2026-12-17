@@ -288,7 +288,7 @@ function validPackage(d){return d.keys().hasAll(['name','createdAt','updatedAt']
     }
     function messageOffer(d,id){
       return offerFields(d) && d.ownerId!=d.shopId && d.senderId==request.auth.uid && (
-        (!d.keys().hasAny(['kind']) && participant(d) && ((d.senderId==d.ownerId&&d.recipientId==d.shopId)||(d.senderId==d.shopId&&d.recipientId==d.ownerId))) ||
+        (!d.keys().hasAny(['kind']) && ((d.senderId==d.ownerId&&d.recipientId==d.shopId)||(d.senderId==d.shopId&&d.recipientId==d.ownerId))) ||
         (d.get('kind','') in ['admin','admin_join'] && adminMessageOffer(d,id))
       );
     }
