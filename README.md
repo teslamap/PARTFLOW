@@ -6,7 +6,7 @@ Primary website: https://teslamap.github.io/PARTFLOW/
 
 - [Customer](https://teslamap.github.io/PARTFLOW/customer.html)
 - [Shop](https://teslamap.github.io/PARTFLOW/shop.html)
-- [Admin](https://teslamap.github.io/PARTFLOW/admin.html)
+- [Towing](https://teslamap.github.io/PARTFLOW/towing.html)
 - [Superadmin](https://teslamap.github.io/PARTFLOW/superadmin.html)
 - [Mobile customer](https://teslamap.github.io/PARTFLOW/mobile-customer.html)
 
@@ -16,15 +16,15 @@ Primary website: https://teslamap.github.io/PARTFLOW/
 
 - `/customer.html` — customer requests and received offers
 - `/shop.html` — shop registration, specializations, matching requests and offers
-- `/admin.html` — shop approval/suspension and request moderation
-- `/superadmin.html` — admin roles and categories
+- `/towing.html` — tow-driver workspace and transport requests
+- `/superadmin.html` — all administration: shop and tow-driver approval, request moderation, accounts, chats, support, orders, categories and infrastructure. The separate Admin panel has been retired.
 - `/mobile-customer.html` — independent mobile customer interface, prepared for Capacitor Android WebView
 
 Customers have a private multi-vehicle garage on desktop and mobile. Each car can be added through the 17-character VIN wizard or entered manually. VIN lookup uses the public NHTSA vPIC decoder when available; vehicles for non-US markets can be completed manually. A request started from a saved car pre-fills its vehicle details and asks only for the part name; its category is inferred from that name.
 
-All five root HTML files are complete, generated pages: visible HTML, the entire stylesheet and the complete React/Firebase JavaScript bundle are embedded in each file. They do not require separate `/src` or `/assets` files to run. Firebase network access is still required for real sign-in and data; Google fonts load online. The default page opens the customer panel. `?demo=1` runs an isolated, clearly labeled in-memory demo without reading or writing Firebase data.
+The standalone root application HTML files are complete, generated pages: visible HTML, the entire stylesheet and the complete React/Firebase JavaScript bundle are embedded in each file. They do not require separate `/src` or `/assets` files to run. Firebase network access is still required for real sign-in and data; Google fonts load online. The default page opens the customer panel. `?demo=1` runs an isolated, clearly labeled in-memory demo without reading or writing Firebase data.
 
-Edit the templates under `entries/` and the application under `src/`, then run `npm run build`. The build emits full pages into `dist/` and updates the five root HTML files committed to GitHub. Commit both source edits and generated root pages to `main`; the existing GitHub Pages branch deployment publishes them automatically. `build-tools/standalone-html.ts` performs the embedding and fails if a future change introduces unembedded JavaScript chunks. Root HTML files are generated outputs; do not hand-edit them.
+Edit the templates under `entries/` and the application under `src/`, then run `npm run build`. The build emits full pages into `dist/` and updates the standalone root HTML files. Commit both source edits and generated root pages to `main`; the existing GitHub Pages branch deployment publishes them automatically. `build-tools/standalone-html.ts` performs the embedding and fails if a future change introduces unembedded JavaScript chunks. Root HTML files are generated outputs; do not hand-edit them.
 
 ## Services and access
 
@@ -38,7 +38,7 @@ To test this locally, start the Auth emulator and the Vite dev server, then open
 
 GitHub Pages serves the static React app. Firebase Authentication provides Google and email/password sign-in. `teslamap.github.io` is an authorized Firebase Auth domain. Firestore stores requests, offers, shop profiles, roles and added categories. The Firebase Hosting copy remains available as a secondary URL; publishing code to GitHub is sufficient for the primary website. No Sites/ChatGPT login, D1 or R2 dependency remains.
 
-The verified Google identity `suloanani1@gmail.com` is the preconfigured founder/superadmin. This is a trusted deployment allowlist, not a first-registrant privilege. Other users register as customers; a separate shop profile goes through admin approval. Editing shop specialties resets approval. New admins can only be assigned by superadmin. Changing the founder identity requires reviewing and deploying the rules and matching frontend configuration together. Email/password users with the founder email need to verify that address and refresh their token before receiving founder access; Google sign-in handles verification directly.
+The verified Google identity `suloanani1@gmail.com` is the preconfigured founder/superadmin. This is a trusted deployment allowlist, not a first-registrant privilege. Other users register as customers; a separate shop profile goes through admin approval. Editing shop specialties resets approval. The only administrative role is superadmin; the old Admin role cannot be assigned. Changing the founder identity requires reviewing and deploying the rules and matching frontend configuration together. Email/password users with the founder email need to verify that address and refresh their token before receiving founder access; Google sign-in handles verification directly.
 
 Each specialization combines brand, model and part category. An approved shop sees only a matching combination. Up to ten specializations per shop, with explicit wildcards for all models/categories. Year, engine and VIN are shown to shops and do not establish verified OEM compatibility. Offers are unique per shop/request and immutable. Request acceptance is transactional and selects a single offer. Admin moderation preserves open/closed status when restoring hidden requests.
 

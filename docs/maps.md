@@ -1,6 +1,6 @@
 # Shared maps and Android location
 
-Admin: open `admin.html?view=map` (also `superadmin.html?view=map`) or select **რუკა**. The large map subscribes to all registered `pf_shops` documents, without the panel's 300-document limit. Its searchable list includes approved, pending and suspended shops. Select a shop, click its location on the map and save. The same editor is available to an owner in the shop profile; owner changes reset approval, whereas admin location-only changes preserve it.
+Superadmin: open `superadmin.html?view=map` or select **რუკა**. The large map subscribes to all registered `pf_shops` documents, without the panel's 300-document limit. Its searchable list includes approved, pending and suspended shops. Select a shop, click its location on the map and save. The same editor is available to an owner in the shop profile; owner changes reset approval, whereas admin location-only changes preserve it.
 
 The optional shop fields `mapLocation: {lat, lng}` and `mapAddress` are fully validated. Existing shops remain valid without them. Orange pins are exact saved locations; grey pins are explicitly labelled city-centre approximations. A shop with an unknown city and no coordinates stays in the missing-location list; coordinates are never invented or inferred as a precise address.
 

@@ -10,7 +10,7 @@ const server=createServer(async(req,res)=>{try{const url=new URL(req.url,'http:/
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port,base=origin+'/PARTFLOW/';
 const browser=await chromium.launch({headless:true});
 try{
- for(const name of ['customer','shop','admin','superadmin','mobile-customer','app','towing','services']){
+ for(const name of ['customer','shop','superadmin','mobile-customer','app','towing','services']){
   const page=await browser.newPage({viewport:{width:1440,height:900}}),errors=[],missing=[];
   await page.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
   page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)missing.push(r.url())});
@@ -23,4 +23,6 @@ try{
   assert.equal(await page.locator('.demo-toggle,.demo-banner,.mc-demo,.mc-demo-link,a[href*="demo=1"]').count(),0,name+' exposes demo UI');
   assert.deepEqual(errors,[],name+' JS errors');assert.deepEqual(missing,[],name+' missing local assets');await page.close();console.log('PASS browser smoke: '+name);
  }
+ const removed=await browser.newPage();
+ const response=await removed.goto(base+'admin.html');assert.equal(response.status(),404,'retired admin page must return 404');await removed.close();
 }finally{await browser.close();await new Promise(r=>server.close(r))}

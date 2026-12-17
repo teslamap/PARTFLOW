@@ -18,7 +18,7 @@ try{
  const {TowingApp}=await server.ssrLoadModule('/src/towing-app.tsx');
  const App=(await server.ssrLoadModule('/src/partflow.tsx')).default;
  const render=(C,props={})=>renderToStaticMarkup(createElement(C,{user:{name:'Test',role:'customer'},demo:true,...props}));
- const customer=render(CustomerTowing),scheduled=render(CustomerTowing,{initialMode:'intercity'}),driver=render(TowDriverPanel),admin=render(TowDriverApprovals,{user:{name:'Admin',role:'admin'}});
+ const customer=render(CustomerTowing),scheduled=render(CustomerTowing,{initialMode:'intercity'}),driver=render(TowDriverPanel),admin=render(TowDriverApprovals,{user:{name:'Superadmin',role:'superadmin'}});
  assert.match(customer,/SOS — სასწრაფო/);assert.match(customer,/შენი მდებარეობა ავტომატურად განისაზღვრება/);assert.match(customer,/მონიშნე მხოლოდ დანიშნულების წერტილი/);assert.match(customer,/დანიშნულების წერტილის არჩევა/);assert.doesNotMatch(customer,/name="origin"|name="vehicle"|name="phone"|name="condition"/);
  const liveCustomer=render(CustomerTowing,{demo:false});assert.match(liveCustomer,/ანგარიშის ნომერი იტვირთება/);assert.match(liveCustomer,/<button[^>]*disabled[^>]*>SOS გამოძახება/);
  assert.doesNotMatch(customer,/მძღოლის რეგისტრაცია|დამტკიცებაზე გაგზავნა|მძღოლების დამტკიცება/);
@@ -31,7 +31,8 @@ try{
  assert.match(render(TowDriverPanel,{mapPanel:'all'}),/დასრულებული გამოძახებები ჯერ არ არის/);
  assert.match(render(TowDriverPanel,{mapPanel:'profile'}),/tow-driver-profile/);
  const driverPage=render(TowingApp);assert.match(driverPage,/tow-app-theme/);assert.doesNotMatch(driverPage,/class="sidebar\b|tow-map-menu-layer/);assert.match(driverPage,/tow-driver-map-screen/);assert.doesNotMatch(driverPage,/ჩემი გარაჟი|ავტოსერვისები|ნაწილის დამატება/);
- for(const role of ['shop','admin','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/ავტოსერვის|SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
+ for(const role of ['shop','superadmin']){const html=render(App,{initialRole:role,initialDemo:true});assert.doesNotMatch(html,/ავტოსერვის|SOS \/ დაგეგმილი|SOS — ევაკუატორის გამოძახება|name="pickupAt"|მძღოლის რეგისტრაცია/);}
+ const superadminPage=render(App,{initialRole:'superadmin',initialDemo:true});for(const label of ['მაღაზიების მართვა','მომხმარებლები','კატეგორიები','მხარდაჭერა','ინფრასტრუქტურა'])assert.ok(superadminPage.includes(label),'Superadmin retains '+label);
  const MobileCustomer=(await server.ssrLoadModule('/src/mobile-customer.tsx')).default;const mobile=render(MobileCustomer,{testFixture:true});assert.match(mobile,/SOS — ევაკუატორი/);assert.match(mobile,/დაგეგმილი გადაყვანა/);assert.doesNotMatch(mobile,/მძღოლის რეგისტრაცია/);
  const customerPage=render(App,{initialRole:'customer',initialDemo:true});assert.doesNotMatch(customerPage,/ავტოსერვის/);assert.match(customerPage,/SOS — ევაკუატორის გამოძახება/);assert.match(customerPage,/დაგეგმილი გადაყვანა/);
  console.log('PASS: customer-only SOS/scheduled forms, independent driver page and no towing forms in shop/admin panels');
