@@ -32,7 +32,9 @@ export function RecordActions({type,id,label,data,act,busy,restore=false}:any){
  ]}><div className="record-actions">
   <button className="secondary" disabled={busy} onClick={()=>act({action:restore?'restore':'archive',type,id,label})}>{restore?<ArchiveRestore size={15}/>:<Archive size={15}/>} {restore?'აღდგენა':'არქივში გადატანა'}</button>
   {canDelete&&entity&&targetType==='request'&&admin&&!data.demo&&<button className="danger" disabled={busy} onClick={()=>{if(window.confirm('სამუდამოდ წაიშალოს მოთხოვნა „'+label+'“ და მასთან დაკავშირებული შეთავაზებები, ჩატი, შეკვეთა და ისტორია?'))void act({action:'deleteRequest',id})}}><Trash2 size={15}/> წაშლა</button>}
-  {canDelete&&targetType&&!(targetType==='request'&&admin)&&<DeleteControl targetType={targetType} targetId={id} label={label} admin={admin} disabled={busy||data.demo}/>}
+  {canDelete&&targetType==='request'&&!admin&&entity&&!entity.acceptedOfferId&&!data.demo&&<button className="danger" disabled={busy} onClick={()=>{if(window.confirm('სამუდამოდ წაიშალოს მოთხოვნა „'+label+'“ და მისი დაუდასტურებელი შეთავაზებები და ჩატი?'))void act({action:'deleteOwnedRequest',id})}}><Trash2 size={15}/> წაშლა</button>}
+  {canDelete&&targetType==='request'&&!admin&&entity?.acceptedOfferId&&<small className="muted">დადასტურებული შეკვეთა ინახება ისტორიაში.</small>}
+  {canDelete&&targetType&&targetType!=='request'&&<DeleteControl targetType={targetType} targetId={id} label={label} admin={admin} disabled={busy||data.demo}/>}
   {restore&&admin&&<button className="danger" disabled={busy} onClick={()=>{if(window.confirm('წაიშალოს მხოლოდ ეს ჩანაწერი არქივის სიიდან? ორიგინალი ობიექტი უცვლელი დარჩება.'))void act({action:'restore',type,id,label})}}><Trash2 size={15}/> არქივიდან წაშლა</button>}
  </div></ContextTarget>;
 }

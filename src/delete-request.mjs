@@ -47,3 +47,36 @@ export async function deleteRequestFully(db,uid,id){
  // Commit the final removal with completion, so a disconnected operator can retry.
  const final=writeBatch(db);final.delete(root);final.update(lock,{status:'completed',updatedAt:serverTimestamp()});await final.commit();
 }
+
+// Customer-owned cascade: no access to other accounts, no confirmed order/history deletion.
+export async function deleteOwnedRequest(db,uid,id){
+ if(typeof id!=='string'||!id||id.length>128||id.includes('/'))throw Error('მოთხოვნის ID არასწორია');
+ const root=doc(db,'pf_requests',id),lock=doc(db,'pf_deletions',id);
+ const proceed=await runTransaction(db,async tx=>{
+  const existing=await tx.get(lock);
+  if(existing.exists()){
+   if(existing.data().requestedBy!==uid)throw Error('მოთხოვნის წაშლა უკვე მიმდინარეობს');
+   return existing.data().status==='pending';
+  }
+  const request=await tx.get(root);
+  if(!request.exists()||request.data().ownerId!==uid)throw Error('მოთხოვნა ვერ მოიძებნა');
+  if(request.data().acceptedOfferId)throw Error('დადასტურებული შეკვეთა არქივში გადაიტანე');
+  tx.set(lock,{requestedBy:uid,status:'pending',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+  return true;
+ });
+ if(!proceed)return;
+ const filters=[where('ownerId','==',uid),where('requestId','==',id)];
+ async function removeBatch(refs){if(!refs.length)return;const b=writeBatch(db);refs.forEach(r=>b.delete(r));await b.commit()}
+ const panels=['customer','mobile-customer','shop','admin','superadmin'];
+ // Keep other users' private archives and moderation records outside customer control.
+ for(const panel of panels)await removeBatch([doc(db,'pf_archives',uid,'panels',panel,'items','requests_'+id)]);
+ for(const c of ['pf_chat_admins','pf_chat_activity','pf_confirmations','pf_chat_cards','pf_messages','pf_offers']){
+  for(;;){
+   const page=await getDocs(query(collection(db,c),...filters,limit(50)));
+   if(page.empty)break;
+   if(c==='pf_offers')for(const panel of panels)await removeBatch(page.docs.map(d=>doc(db,'pf_archives',uid,'panels',panel,'items','offers_'+d.id)));
+   await removeBatch(page.docs.map(d=>d.ref));
+  }
+ }
+ const final=writeBatch(db);final.delete(root);final.update(lock,{status:'completed',updatedAt:serverTimestamp()});await final.commit();
+}

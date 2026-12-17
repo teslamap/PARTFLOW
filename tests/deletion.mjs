@@ -4,7 +4,7 @@ import {initializeTestEnvironment,assertFails,assertSucceeds} from '@firebase/ru
 import {doc,setDoc,getDoc,getDocs,collection,query,where,deleteDoc,updateDoc,Timestamp,serverTimestamp,writeBatch} from 'firebase/firestore';
 import {deleteShopOffer,deleteShopProfile} from '../src/delete-shop.mjs';
 import {deleteConversation} from '../src/delete-conversation.mjs';
-import {deleteRequestFully} from '../src/delete-request.mjs';
+import {deleteRequestFully,deleteOwnedRequest} from '../src/delete-request.mjs';
 import {sendMessage,changeOrder} from '../src/commerce.mjs';
 import {subscribePanelData} from '../src/live-data.mjs';
 const env=await initializeTestEnvironment({projectId:'demo-partflow',firestore:{host:'127.0.0.1',port:Number(process.env.FIRESTORE_EMULATOR_PORT||8080),rules:readFileSync('firestore.rules','utf8')}});
@@ -75,6 +75,33 @@ try{
  for(const d of [admin,buyer,shop,anon])await assertFails(setDoc(doc(d,'pf_deletions','r'),lock));
  await assertFails(setDoc(doc(sa,'pf_deletions','missing'),lock));
  await assertFails(setDoc(doc(sa,'pf_deletions','r'),{...lock,extra:true}));
+ // Customers can permanently remove their own unconfirmed requests, but never a confirmed sale.
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  for(const id of ['owner_closed','owner_open','owner_keep'])await setDoc(doc(d,'pf_requests',id),{...request,status:id==='owner_closed'?'closed':'open',acceptedOfferId:null});
+  for(const c of ['pf_offers','pf_messages','pf_chat_activity','pf_chat_admins','pf_confirmations']){
+   await setDoc(doc(d,c,'owner_open_shop'),{requestId:'owner_open',ownerId:'buyer',shopId:'shop',offerId:'owner_open_shop',status:'pending',createdAt:now});
+  }
+  await setDoc(doc(d,'pf_archives','buyer','panels','customer','items','requests_owner_closed'),{type:'requests',targetId:'owner_closed',label:'Closed',createdAt:now});
+ });
+ const ownerLock={...lock,requestedBy:'buyer'};
+ await assertFails(setDoc(doc(shop,'pf_deletions','owner_open'),{...ownerLock,requestedBy:'shop'}));
+ await assertFails(setDoc(doc(buyer,'pf_deletions','r'),ownerLock));
+ await assertFails(deleteDoc(doc(buyer,'pf_requests','owner_closed')));
+ await assertSucceeds(deleteOwnedRequest(buyer,'buyer','owner_closed'));
+ await assertSucceeds(deleteOwnedRequest(buyer,'buyer','owner_closed'));
+ await assertSucceeds(setDoc(doc(buyer,'pf_deletions','owner_open'),ownerLock));
+ await assertFails(updateDoc(doc(buyer,'pf_deletions','owner_open'),{status:'completed',updatedAt:serverTimestamp()}));
+ await assertFails(deleteDoc(doc(buyer,'pf_requests','owner_open')));
+ await assertFails(deleteDoc(doc(shop,'pf_offers','owner_open_shop')));
+ await assertFails(deleteDoc(doc(buyer,'pf_offers','r_shop')));
+ await assertSucceeds(deleteOwnedRequest(buyer,'buyer','owner_open'));
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const d=ctx.firestore();
+  for(const p of [['pf_requests','owner_closed'],['pf_requests','owner_open'],['pf_archives','buyer','panels','customer','items','requests_owner_closed'],...['pf_offers','pf_messages','pf_chat_activity','pf_chat_admins','pf_confirmations'].map(c=>[c,'owner_open_shop'])])assert.equal((await getDoc(doc(d,...p))).exists(),false,p.join('/'));
+  assert.equal((await getDoc(doc(d,'pf_requests','owner_keep'))).exists(),true);
+  assert.equal((await getDoc(doc(d,'pf_orders','r'))).exists(),true);
+ });
  await assertSucceeds(setDoc(doc(sa,'pf_deletions','r'),lock)); // simulate interrupted job
  await assertFails(updateDoc(doc(sa,'pf_deletions','r'),{requestedBy:'other',updatedAt:serverTimestamp()}));
  await assertFails(deleteDoc(doc(admin,'pf_offers','r_shop')));
