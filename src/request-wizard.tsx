@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {collection,onSnapshot,orderBy,query} from 'firebase/firestore';
 import {ArrowLeft,ArrowRight,Camera,CarFront,Bike,Truck,CircleDot,Check,X,Loader2} from 'lucide-react';
 import {db} from './firebase';
+import {saveGarageVehicle} from './garage-write.mjs';
+import {garageVehicleKey,shouldOfferGarage} from './request-garage-offer.mjs';
 import {CITIES,vehicleCatalogFor,validateRequest} from './core.mjs';
 import {categoriesFor,displayLabel,typeOfLabel,scopedLabel} from './transport-catalog.mjs';
 import {WHEEL_CATEGORY,wheelTitle} from './wheel-requests.mjs';
@@ -14,20 +16,20 @@ const stages=['კატეგორია','ავტომობილი','�
 type GarageCar={id?:string;brand:string;model:string;year:number|string;engine?:string;vin?:string};
 const vehicleState=(v?:GarageCar|null)=>({brand:v?.brand||'',model:v?.model||'',year:String(v?.year||''),engine:v?.engine||'',vin:v?.vin||''});
 export function RequestWizard({categories,vehicle,userCity,uid,busy=false,online=true,demo=false,mobile=false,onSubmit,onError}:{categories:string[];vehicle?:GarageCar|null;userCity?:string;uid?:string;busy?:boolean;online?:boolean;demo?:boolean;mobile?:boolean;onSubmit:(data:any)=>unknown;onError?:(error:string)=>void}){
- const [route,setRoute]=useState<string>(vehicle?typeOfLabel(vehicle.brand):''),[wheelType,setWheelType]=useState('car'),[kind,setKind]=useState('საბურავი'),[step,setStep]=useState(0),[car,setCar]=useState(vehicleState(vehicle)),[cars,setCars]=useState<GarageCar[]>([]),[garageOpen,setGarageOpen]=useState(false),[garageUnavailable,setGarageUnavailable]=useState(false),[brandQuery,setBrandQuery]=useState(''),[modelQuery,setModelQuery]=useState(''),[selected,setSelected]=useState<CatalogPick[]>([]),[manualCategory,setManualCategory]=useState(''),[manualPart,setManualPart]=useState(''),[city,setCity]=useState(CITIES.includes(userCity||'')?userCity!:'თბილისი'),[condition,setCondition]=useState('ნებისმიერი'),[note,setNote]=useState(''),[budget,setBudget]=useState(''),[photos,setPhotos]=useState<string[]>([]),[uploading,setUploading]=useState(false),[error,setError]=useState(''),[sending,setSending]=useState(false);
- const form=useRef<HTMLFormElement>(null),lock=useRef(false);
+ const [route,setRoute]=useState<string>(vehicle?typeOfLabel(vehicle.brand):''),[wheelType,setWheelType]=useState('car'),[kind,setKind]=useState('საბურავი'),[step,setStep]=useState(0),[car,setCar]=useState(vehicleState(vehicle)),[cars,setCars]=useState<GarageCar[]>([]),[garageOpen,setGarageOpen]=useState(false),[garageUnavailable,setGarageUnavailable]=useState(false),[garageReady,setGarageReady]=useState(false),[garageOffer,setGarageOffer]=useState(false),[garageSaving,setGarageSaving]=useState(false),[garageError,setGarageError]=useState(''),[selected,setSelected]=useState<CatalogPick[]>([]),[manualCategory,setManualCategory]=useState(''),[manualPart,setManualPart]=useState(''),[city,setCity]=useState(CITIES.includes(userCity||'')?userCity!:'თბილისი'),[condition,setCondition]=useState('ნებისმიერი'),[note,setNote]=useState(''),[budget,setBudget]=useState(''),[photos,setPhotos]=useState<string[]>([]),[uploading,setUploading]=useState(false),[error,setError]=useState(''),[sending,setSending]=useState(false);
+ const form=useRef<HTMLFormElement>(null),lock=useRef(false),garageLock=useRef(false),garageDecisions=useRef(new Set<string>());
  const wheel=route==='wheels',transport=wheel?wheelType:route||'car',sizeOnly=wheel&&kind==='საბურავი';
  const cats=categoriesFor(transport,categories),catalog=vehicleCatalogFor(transport) as Record<string,string[]>;
  const visibleStages=sizeOnly?[0,2,3]:[0,1,2,3];
- const blocked=busy||sending||uploading;
- useEffect(()=>{setCars([]);setGarageUnavailable(false);if(!uid||demo)return;return onSnapshot(query(collection(db,'pf_garage',uid,'vehicles'),orderBy('createdAt','desc')),s=>setCars(s.docs.map(d=>({id:d.id,...d.data()} as GarageCar))),()=>setGarageUnavailable(true))},[uid,demo]);
+ const blocked=busy||sending||uploading||garageSaving;
+ useEffect(()=>{setCars([]);setGarageUnavailable(false);setGarageReady(false);garageDecisions.current.clear();if(!uid||demo)return;return onSnapshot(query(collection(db,'pf_garage',uid,'vehicles'),orderBy('createdAt','desc')),{includeMetadataChanges:true},s=>{setCars(s.docs.map(d=>({id:d.id,...d.data()} as GarageCar)));setGarageReady(!s.metadata.fromCache)},()=>{setGarageUnavailable(true);setGarageReady(false)})},[uid,demo]);
  function resetParts(){setSelected([]);setManualCategory('');setManualPart('')}
- function chooseRoute(r:string){if(route===r)return;const nextType=r==='wheels'?wheelType:r;if(typeOfLabel(car.brand)!==nextType)setCar(vehicleState());setRoute(r);resetParts();setBrandQuery('');setModelQuery('');setError('')}
+ function chooseRoute(r:string){if(route===r)return;const nextType=r==='wheels'?wheelType:r;if(typeOfLabel(car.brand)!==nextType)setCar(vehicleState());setRoute(r);resetParts();setGarageOffer(false);setError('')}
  function changeWheelType(t:string){if(t!==wheelType){setWheelType(t);if(typeOfLabel(car.brand)!==t)setCar(vehicleState());}}
- function changeCar(patch:Partial<ReturnType<typeof vehicleState>>){setCar(c=>({...c,...patch}))}
- function go(n:number){setError('');setStep(n);setGarageOpen(false);requestAnimationFrame(()=>{form.current?.closest('.mc-sheet,.modal')?.scrollTo({top:0})})}
+ function changeCar(patch:Partial<ReturnType<typeof vehicleState>>){setCar(c=>({...c,...patch}));setGarageOffer(false);setGarageError('')}
+ function go(n:number){setError('');setStep(n);setGarageOpen(false);setGarageOffer(false);setGarageError('');requestAnimationFrame(()=>{form.current?.closest('.mc-sheet,.modal')?.scrollTo({top:0})})}
  function back(){if(blocked)return;const i=visibleStages.indexOf(step);if(i>0)go(visibleStages[i-1])}
- useEffect(()=>{const handler=(e:Event)=>{if(document.querySelector('.pf-catalog-overlay'))return;if(garageOpen){e.preventDefault();setGarageOpen(false);return}if(step>0||blocked){e.preventDefault();back()}};document.addEventListener('pf-request-back',handler);return()=>document.removeEventListener('pf-request-back',handler)},[step,garageOpen,blocked,route,kind]);
+ useEffect(()=>{const handler=(e:Event)=>{if(document.querySelector('.pf-catalog-overlay'))return;if(garageOffer){e.preventDefault();if(!garageSaving)setGarageOffer(false);return}if(garageOpen){e.preventDefault();setGarageOpen(false);return}if(step>0||blocked){e.preventDefault();back()}};document.addEventListener('pf-request-back',handler);return()=>document.removeEventListener('pf-request-back',handler)},[step,garageOpen,garageOffer,garageSaving,blocked,route,kind]);
  function fail(msg:string){setError(msg);onError?.(msg)}
  function validateStage(){
   const section=form.current?.querySelector('[data-wizard-step="'+step+'"]');
@@ -47,7 +49,26 @@ export function RequestWizard({categories,vehicle,userCity,uid,busy=false,online
   const payload=requests.length===1?requests[0]:{requests};
   await onSubmit(payload);
  }catch(e:any){fail(e.message||'მოთხოვნა ვერ გაიგზავნა.')}finally{lock.current=false;setSending(false)}}
- async function next(){if(!validateStage())return;if(step===3)await finish();else go(visibleStages[visibleStages.indexOf(step)+1])}
+ async function resolveGarage(save:boolean){
+  if(garageLock.current)return;
+  const key=garageVehicleKey(car);
+  if(!save){garageDecisions.current.add(key);go(2);return}
+  if(!uid||!online||!validateStage())return;
+  garageLock.current=true;setGarageSaving(true);setGarageError('');
+  try{
+   const id=await saveGarageVehicle(db,uid,{...car,engine:car.engine.trim()||'არ არის მითითებული',trim:'',fuel:''});
+   setCars(old=>[...old.filter(c=>c.id!==id),{...car,id}]);
+   garageDecisions.current.add(key);go(2)
+  }catch(e:any){setGarageError(e.message||'გარაჟში დამატება ვერ მოხერხდა. შეგიძლია გამოტოვო.')}
+  finally{garageLock.current=false;setGarageSaving(false)}
+ }
+ async function next(){
+  if(blocked||garageOffer||!validateStage())return;
+  if(step===1&&shouldOfferGarage({cars,car,ready:garageReady,uid,demo,transport,declined:garageDecisions.current.has(garageVehicleKey(car))})){
+   setGarageOffer(true);setGarageOpen(false);requestAnimationFrame(()=>form.current?.querySelector('.pf-wizard-garage-offer')?.scrollIntoView({block:'nearest',behavior:'smooth'}));return
+  }
+  if(step===3)await finish();else go(visibleStages[visibleStages.indexOf(step)+1])
+ }
  const stepLabel=visibleStages.indexOf(step)+1;
  return <form ref={form} className={'pf-request-wizard'+(mobile?' mc-sheet-body':'')} noValidate onSubmit={e=>{e.preventDefault();void next()}}>
   {!mobile&&<h2 id="modal-title" className="pf-wizard-title">ახალი მოთხოვნა</h2>}
@@ -57,16 +78,17 @@ export function RequestWizard({categories,vehicle,userCity,uid,busy=false,online
    <div className="pf-wizard-category-grid">{T.map(([id,label,Icon])=><button type="button" key={id} aria-pressed={route===id} className={'pf-wizard-category'+(route===id?' selected':'')} onClick={()=>chooseRoute(id)}><Icon size={25}/><b>{label}</b>{route===id&&<Check size={17}/>}</button>)}</div>
    {wheel&&<div className="pf-wizard-fields"><label>ტრანსპორტის ტიპი<select value={wheelType} onChange={e=>changeWheelType(e.target.value)}>{T.filter(x=>x[0]!=='wheels').map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label><label>რას ეძებ?<select name="wizardWheelKind" value={kind} onChange={e=>setKind(e.target.value)}>{['საბურავი','დისკი','საბურავი და დისკი'].map(k=><option key={k}>{k}</option>)}</select></label></div>}
   </fieldset>
-  {!sizeOnly&&<fieldset className="pf-wizard-panel" data-wizard-step="1" hidden={step!==1}>
+  {!sizeOnly&&<fieldset className="pf-wizard-panel" data-wizard-step="1" hidden={step!==1} disabled={garageSaving}>
    <h3>რომელი ავტომობილისთვის?</h3><p>აირჩიე გარაჟიდან ან შეავსე ხელით.</p>
    <button type="button" className="pf-wizard-garage" onClick={()=>setGarageOpen(v=>!v)}><CarFront size={21}/><span>ჩემი გარაჟიდან არჩევა</span><span>{garageOpen?'−':'+'}</span></button>
-   {garageOpen&&<div className="pf-wizard-garage-list">{cars.filter(c=>typeOfLabel(c.brand)===transport).map(c=><button key={c.id} type="button" onClick={()=>{setCar(vehicleState(c));setBrandQuery('');setModelQuery('');setGarageOpen(false)}}>{displayLabel(c.brand)} {c.model} · {c.year}</button>)}{!cars.filter(c=>typeOfLabel(c.brand)===transport).length&&<p>{garageUnavailable?'გარაჟი ამჟამად მიუწვდომელია.':'ამ ტიპის ავტომობილი გარაჟში არ არის.'}</p>}</div>}
+   {garageOpen&&<div className="pf-wizard-garage-list">{cars.filter(c=>typeOfLabel(c.brand)===transport).map(c=><button key={c.id} type="button" onClick={()=>{setCar(vehicleState(c));setGarageOffer(false);setGarageOpen(false)}}>{displayLabel(c.brand)} {c.model} · {c.year}</button>)}{!cars.filter(c=>typeOfLabel(c.brand)===transport).length&&<p>{garageUnavailable?'გარაჟი ამჟამად მიუწვდომელია.':'ამ ტიპის ავტომობილი გარაჟში არ არის.'}</p>}</div>}
    <div className="pf-wizard-fields">
-    <label>მარკა *<input aria-label="მარკის ძიება" value={brandQuery} placeholder="მარკის ძიება" onChange={e=>setBrandQuery(e.target.value)}/><select name="brand" required value={car.brand} onChange={e=>{changeCar({brand:e.target.value,model:''});setModelQuery('')}}><option value="">აირჩიე მარკა</option>{Object.keys(catalog).filter(b=>b===car.brand||displayLabel(b).toLowerCase().includes(brandQuery.toLowerCase())).map(b=><option key={b} value={b}>{displayLabel(b)}</option>)}</select></label>
-    <label>მოდელი *<input aria-label="მოდელის ძიება" value={modelQuery} disabled={!car.brand} placeholder="მოდელის ძიება" onChange={e=>setModelQuery(e.target.value)}/><select name="model" required disabled={!car.brand} value={car.model} onChange={e=>changeCar({model:e.target.value})}><option value="">აირჩიე მოდელი</option>{(catalog[car.brand]||[]).filter(m=>m===car.model||m.toLowerCase().includes(modelQuery.toLowerCase())).map(m=><option key={m}>{m}</option>)}</select></label>
+    <label>მარკა *<select name="brand" required value={car.brand} onChange={e=>changeCar({brand:e.target.value,model:''})}><option value="">აირჩიე მარკა</option>{Object.keys(catalog).map(b=><option key={b} value={b}>{displayLabel(b)}</option>)}</select></label>
+    <label>მოდელი *<select name="model" required disabled={!car.brand} value={car.model} onChange={e=>changeCar({model:e.target.value})}><option value="">აირჩიე მოდელი</option>{(catalog[car.brand]||[]).map(m=><option key={m}>{m}</option>)}</select></label>
     <label>გამოშვების წელი *<input name="year" type="number" min={1950} max={new Date().getFullYear()+1} required value={car.year} onChange={e=>changeCar({year:e.target.value})}/></label>
     {!wheel&&<><label>ძრავა (არასავალდებულო)<input name="engine" maxLength={80} value={car.engine} onChange={e=>changeCar({engine:e.target.value})} placeholder="მაგ. 1.8 ჰიბრიდი"/></label><label className="pf-wizard-full">VIN (არასავალდებულო)<input name="vin" pattern="[A-HJ-NPR-Za-hj-npr-z0-9]{17}" maxLength={17} value={car.vin} onChange={e=>changeCar({vin:e.target.value.toUpperCase()})}/></label></>}
    </div>
+   {garageOffer&&<section className="pf-wizard-garage-offer" role="group" aria-label="გარაჟში დამატება"><b>დავამატოთ ეს ავტომობილი შენს გარაჟში?</b><p>{displayLabel(car.brand)} {car.model} · {car.year}</p>{garageError&&<p role="alert" className="pf-wizard-error">{garageError}</p>}<div><button type="button" className="pf-wizard-back" disabled={garageSaving} onClick={()=>void resolveGarage(false)}>გამოტოვება</button><button type="button" className="pf-catalog-primary" disabled={garageSaving||!online} onClick={()=>void resolveGarage(true)}>{garageSaving?'ინახება...':'დამატება და გაგრძელება'}</button></div></section>}
   </fieldset>}
   <fieldset className="pf-wizard-panel" data-wizard-step="2" hidden={step!==2}>
    <h3>{wheel?'საბურავებისა და დისკების ზომები':'რომელი ნაწილები გჭირდება?'}</h3><p>{wheel?'ზომები არასავალდებულოა. მიუთითე რაც იცი.':'აირჩიე რამდენიმე ნაწილი ან მოძებნე დასახელებით.'}</p>
@@ -80,6 +102,6 @@ export function RequestWizard({categories,vehicle,userCity,uid,busy=false,online
    <div className="pf-wizard-photos">{photos.map((p,i)=><div key={i}><img src={p} alt={'ფოტო '+(i+1)}/><button type="button" aria-label="ფოტოს წაშლა" onClick={()=>setPhotos(v=>v.filter((_,j)=>i!==j))}><X size={16}/></button></div>)}</div>
   </fieldset>
   {error&&<p role="alert" className="pf-wizard-error">{error}</p>}
-  <footer className="pf-wizard-footer"><button type="button" className="pf-wizard-back" disabled={stepLabel===1||blocked} onClick={back}><ArrowLeft size={18}/> უკან</button><button type="submit" className="pf-catalog-primary" disabled={blocked||!online||(step===0&&!route)||(step===2&&!wheel&&!selected.length)}>{blocked?<Loader2 size={17}/>:null}{step===3?(sending?'იგზავნება...':'მოთხოვნის გამოქვეყნება'):'გაგრძელება'}{!blocked&&<ArrowRight size={18}/>}</button></footer>
+  <footer className="pf-wizard-footer"><button type="button" className="pf-wizard-back" disabled={stepLabel===1||blocked} onClick={back}><ArrowLeft size={18}/> უკან</button><button type="submit" className="pf-catalog-primary" disabled={blocked||garageOffer||!online||(step===0&&!route)||(step===2&&!wheel&&!selected.length)}>{blocked?<Loader2 size={17}/>:null}{step===3?(sending?'იგზავნება...':'მოთხოვნის გამოქვეყნება'):'გაგრძელება'}{!blocked&&<ArrowRight size={18}/>}</button></footer>
  </form>
 }

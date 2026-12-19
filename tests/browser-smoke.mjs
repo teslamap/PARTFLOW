@@ -167,6 +167,8 @@ try{
    await wizard.locator('[name="wizardWheelKind"]').selectOption('დისკი');
    await next.click();
    assert.equal(await wizard.locator('[name="brand"][required],[name="model"][required],[name="year"][required]').count(),3);
+   assert.equal(await wizard.getByRole('textbox',{name:'მარკის ძიება'}).count(),0);
+   assert.equal(await wizard.getByRole('textbox',{name:'მოდელის ძიება'}).count(),0);
    await next.click();
    assert.equal(await wizard.locator('[name="tireWidth"]').count(),0);
    await wizard.locator('[name="rimDiameter"]').fill('18');
@@ -200,6 +202,23 @@ try{
    const requests=JSON.parse(await page.locator('#result').textContent());
    assert.equal(new Set(requests.map(r=>r.category)).size,4);
    assert(requests.some(r=>r.description.includes('წინა მარცხენა')));
+   await back.click();
+   // No third-level selection: confirm an entire assembly in any subcategory.
+   await wizard.locator('.pf-catalog-tile').filter({hasText:'ელექტროობა და ელექტრონიკა'}).click();
+   await modal.getByRole('button',{name:/მაღალი ძაბვის ბატარეა/}).click();
+   assert.equal(await modal.locator('.pf-catalog-result').count(),18);
+   await modal.getByRole('button',{name:'დადასტურება'}).click();
+   assert.equal(await wizard.locator('.pf-catalog-selected>div').count(),5);
+   await wizard.locator('.pf-catalog-tile').filter({hasText:'ძარის ნაწილები'}).click();
+   await modal.getByRole('button',{name:/ბამპერები და ცხაური/}).click();
+   await modal.getByRole('button',{name:'დადასტურება'}).click();
+   assert.equal(await wizard.locator('.pf-catalog-selected>div').count(),6);
+   await next.click();await publish.click();
+   await page.waitForFunction(()=>{try{return JSON.parse(document.querySelector('#result').textContent).length===6}catch{return false}});
+   const wholeRequests=JSON.parse(await page.locator('#result').textContent());
+   assert(wholeRequests.some(r=>r.part==='მაღალი ძაბვის ბატარეა (სრულად)'&&r.description.includes('ბატარეის გაგრილების ვენტილატორი')));
+   assert(wholeRequests.some(r=>r.part==='ბამპერები და ცხაური (სრულად)'));
+
    await page.close();
    console.log('PASS actual wheel request form: '+(mobile?'mobile':'desktop'));
   }

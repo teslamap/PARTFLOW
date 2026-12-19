@@ -64,3 +64,15 @@ export function buildPartsHierarchy(catalog,allowedCategories){
   return {id,title,subs};
  }).filter(g=>g.subs.length);
 }
+
+// Confirming a third-level picker without specific parts adds the entire
+// subcategory as one request, preserving its existing shop-routing category.
+export const wholeSubcategoryId=sub=>'whole:'+sub.id;
+export function isSubcategoryComponent(sub,pick){return (pick.subId===sub.id&&!pick.wholeCount)||sub.parts.some(p=>p.id===pick.id)}
+export function confirmSubcategory(sub,draft,limit=8){
+ if(!sub)return draft;
+ const wholeId=wholeSubcategoryId(sub);
+ if(draft.some(p=>isSubcategoryComponent(sub,p)))return draft.filter(p=>p.id!==wholeId);
+ if(draft.some(p=>p.id===wholeId)||draft.length>=limit)return draft;
+ return [...draft,{id:wholeId,name:sub.title+' (სრულად)',category:sub.category,subId:sub.id,wholeCount:sub.parts.length,details:'სრული კომპლექტი: '+sub.parts.map(p=>p.name.ka).join(', ')}];
+}
