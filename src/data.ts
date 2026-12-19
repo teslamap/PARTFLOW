@@ -3,14 +3,14 @@ import {validateShopConditions,shopConditions,offerConditionsFor} from './part-c
 import {groupShopRuleQueries,scopeShopRules} from './shop-specialties.mjs';
 import {businessType,submissionState,reviewFields} from './business.mjs';
 import {auth,db} from './firebase';
-import {collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,query,where,limit,runTransaction,serverTimestamp,documentId,deleteDoc,Timestamp} from 'firebase/firestore';
+import {collection,doc,getDoc,getDocs,setDoc,addDoc,updateDoc,query,where,limit,runTransaction,serverTimestamp,documentId,deleteDoc,Timestamp,writeBatch} from 'firebase/firestore';
 import {CATEGORIES,CITIES,validateRequest,validateRules,cleanText,sortCategories} from './core.mjs';
 import {createOfferRecord} from './offer-write.mjs';
 import {subscribePanelData} from './live-data.mjs';
 import {confirmOffer} from './commerce.mjs';
 import {deleteRequestFully,deleteOwnedRequest} from './delete-request.mjs';
 import {ensureMemberRecord} from './member-write.mjs';
-import {storeRequestPhotos} from './request-photos';
+import {storeRequestPhotos,removeUnpublishedRequestPhotos} from './request-photos';
 import {VALID_DAYS,replacementPrice} from './marketplace-policy.mjs';
 type Row=Record<string,any>;
 export function watchData(next:(data:any)=>void,error:(e:any)=>void,pageSize=100){let stopped=false,stop=()=>{};const uid=auth.currentUser?.uid;member().then(user=>{if(!stopped&&auth.currentUser?.uid===uid)stop=subscribePanelData(db,user,next,error,{panel:document.documentElement.dataset.role||'customer',pageSize,cityVisibility:import.meta.env.VITE_CITY_VISIBILITY_V2==='true'})}).catch(e=>{if(!stopped)error(e)});return()=>{stopped=true;stop()};}
@@ -33,7 +33,28 @@ case 'archive':{if(d.type==='members'){
  if(d.id===user.id||!target.exists()||['admin','superadmin'].includes(target.data().role))throw Error('ადმინის არქივში გადატანა დაუშვებელია');
  }if(!['requests','offers','shops','members','categories'].includes(d.type))throw Error('ჩანაწერის ტიპი არასწორია');const panel=document.documentElement.dataset.role||'customer';await setDoc(doc(db,'pf_archives',user.id,'panels',panel,'items',d.type+'_'+d.id),{type:d.type,targetId:cleanText(d.id,300),label:cleanText(d.label,120),createdAt:now});break;}
 case 'restore':{const panel=document.documentElement.dataset.role||'customer';await deleteDoc(doc(db,'pf_archives',user.id,'panels',panel,'items',d.type+'_'+d.id));break;}
-case 'request':{if(user.role==='superadmin')throw Error('ადმინისტრატორს მოთხოვნის განთავსება არ შეუძლია.');const value=validateRequest(d,[...CATEGORIES,...(await list('categories')).map(c=>c.name)]);const photos=d.photos||[];if(!Array.isArray(photos)||photos.length>4||photos.some((s:any)=>typeof s!=='string'||s.length>180000||!s.startsWith('data:image/jpeg;base64,')))throw Error('ფოტო არასწორია');const requestRef=doc(collection(db,'pf_requests'));const stored=import.meta.env.VITE_STORAGE_PHOTOS==='true'&&photos.length?await storeRequestPhotos(user.id,requestRef.id,photos):photos;if(auth.currentUser?.uid!==user.id)throw Error('ანგარიში შეიცვალა');await setDoc(requestRef,{...value,...(import.meta.env.VITE_CITY_EXPANSION==='true'?{searchScope:'city',audience:'city'}:{audience:'national'}),photos:stored,ownerId:user.id,status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:now});break;}
+case 'request':{
+ if(user.role==='superadmin')throw Error('ადმინისტრატორს მოთხოვნის განთავსება არ შეუძლია.');
+ const requests=d.requests===undefined?[d]:d.requests;
+ if(!Array.isArray(requests)||requests.length<1||requests.length>8)throw Error('აირჩიე 1-დან 8-მდე ნაწილი.');
+ const categories=[...CATEGORIES,...(await list('categories')).map(c=>c.name)];
+ const prepared=requests.map((request:Row)=>{
+  const value=validateRequest(request,categories),photos=request.photos||[];
+  if(!Array.isArray(photos)||photos.length>4||photos.some((s:any)=>typeof s!=='string'||s.length>180000||!s.startsWith('data:image/jpeg;base64,')))throw Error('ფოტო არასწორია');
+  return {value,photos,requestRef:doc(collection(db,'pf_requests'))};
+ });
+ // All records are independently routed, but published atomically in one batch.
+ const batch=writeBatch(db),uploaded:{id:string,count:number}[]=[];
+ try{for(const {value,photos,requestRef} of prepared){
+  const stored=import.meta.env.VITE_STORAGE_PHOTOS==='true'&&photos.length?await storeRequestPhotos(user.id,requestRef.id,photos):photos;
+  if(stored[0]?.startsWith('pf-storage:'))uploaded.push({id:requestRef.id,count:photos.length});
+  if(auth.currentUser?.uid!==user.id)throw Error('ანგარიში შეიცვალა');
+  batch.set(requestRef,{...value,...(import.meta.env.VITE_CITY_EXPANSION==='true'?{searchScope:'city',audience:'city'}:{audience:'national'}),photos:stored,ownerId:user.id,status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:now});
+ }
+ if(auth.currentUser?.uid!==user.id)throw Error('ანგარიში შეიცვალა');
+ }catch(error){await Promise.allSettled(uploaded.map(p=>removeUnpublishedRequestPhotos(user.id,p.id,p.count)));throw error}
+ await batch.commit();break;
+}
 case 'shop':{if((d.businessType||'parts_shop')!=='parts_shop')throw Error('დამოუკიდებელი ავტოსერვისის რეგისტრაცია გაუქმებულია.');if(!CITIES.includes(d.city))throw Error('აირჩიე ქალაქი');const rules=validateRules(d.rules,[...CATEGORIES,...(await list('categories')).map(c=>c.name)]),phone=cleanText(d.phone,30);if(!/^[+\d\s()-]{9,30}$/.test(phone))throw Error('ტელეფონი არასწორია');const r=ref('shops',user.id),existing=await getDoc(r);const partConditions=validateShopConditions(d.partConditions??shopConditions(existing.data()));if(existing.exists()&&businessType(existing.data())!==(d.businessType||'parts_shop'))throw Error('ბიზნესის ტიპის შეცვლა დაუშვებელია');await setDoc(r,{ownerId:user.id,name:cleanText(d.name,100),city:d.city,phone,partConditions,tireScopes:tireWitnesses(rules),businessType:d.businessType||'parts_shop',status:submissionState(d.businessType||'parts_shop'),rulesMap:Object.fromEntries(rules.map((r:Row)=>[[r.brand,r.model,r.category].join('~'),true])),createdAt:existing.exists()?existing.data().createdAt:now},{mergeFields:['ownerId','name','city','phone','partConditions','tireScopes','businessType','status','rulesMap','createdAt']});break;}
 case 'offer':{const price=Number(d.price),serviceAvailable=d.serviceAvailable===true,servicePrice=replacementPrice(serviceAvailable,d.servicePrice);if(!Number.isFinite(price)||price<=0||price>1000000)throw Error('ნაწილის ან გამოცვლის ფასი არასწორია');const shop=await getDoc(ref('shops',user.id)),r=await getDoc(ref('requests',d.requestId));if(!shop.exists()||!r.exists())throw Error('მოთხოვნა ან მაღაზია ვერ მოიძებნა');if(shop.data()!.status!=='approved'||businessType(shop.data())==='auto_service')throw Error('პასუხის გასაგზავნად მაღაზია ადმინისტრატორმა უნდა დაამტკიცოს');if(!offerConditionsFor(shop.data(),r.data()).includes(d.condition))throw Error('აირჩიე მოთხოვნისა და მაღაზიის შესაბამისი მდგომარეობა');if(r.data()!.status!=='open')throw Error('მოთხოვნა უკვე დახურულია ან შეჩერებულია');if(r.data()!.ownerId===user.id)throw Error('საკუთარ მოთხოვნას მაღაზიის შეთავაზებას ვერ გაუგზავნი');const validDays=Number(d.validDays);if(d.validDays!=null&&!VALID_DAYS.includes(validDays))throw Error('შეთავაზების ვადა არასწორია');const warranty=String(d.warranty||'').trim();if(warranty.length>120)throw Error('გარანტიის აღწერა ძალიან გრძელია');try{await createOfferRecord(db,d.requestId,user.id,{requestId:d.requestId,ownerId:r.data()!.ownerId,shopId:user.id,shopName:shop.data()!.name,price,serviceAvailable,servicePrice,condition:d.condition,delivery:cleanText(d.delivery,120),note:cleanText(d.note,1000),...(d.validDays!=null?{validDays,warranty}:{}),status:'pending',createdAt:now});}catch(e:any){if(e.code==='permission-denied')throw Error('პასუხი ვერ გაიგზავნა. განაახლე გვერდი: შეთავაზება შეიძლება უკვე გაგზავნილია, მოთხოვნა დაიხურა ან მაღაზიის უფლება შეიცვალა.');throw e;}break;}
 case 'deleteOwnedRequest':await deleteOwnedRequest(db,user.id,d.id);break;

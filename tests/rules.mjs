@@ -49,6 +49,18 @@ await assertSucceeds(updateDoc(doc(shop,'pf_shops/shop'),{rulesMap:Object.fromEn
 await assertSucceeds(updateDoc(doc(owner,'pf_shops/shop'),{status:'approved'}));
 const r={ownerId:'alice',brand:'Toyota',model:'Prius',year:2015,engine:'1.8',vin:'',category:'განათება',part:'ფარი',description:'მარცხენა ფარი',city:'თბილისი',condition:'მეორადი',budget:400,photos:[],status:'open',previousStatus:'open',acceptedOfferId:null,createdAt:serverTimestamp()};
 await assertSucceeds(setDoc(doc(alice,'pf_requests/r1'),r));
+// A wizard publishes independent requests in one atomic batch; each retains its own category.
+const wizardBatch=writeBatch(alice),wizardIds=Array.from({length:8},(_,i)=>'wizard_'+i);
+for(const [i,id] of wizardIds.entries())wizardBatch.set(doc(alice,'pf_requests/'+id),{...r,part:'Wizard part '+i,category:i%2?'ძარის ნაწილები':'განათება'});
+await assertSucceeds(wizardBatch.commit());
+for(const id of wizardIds)assert((await getDoc(doc(alice,'pf_requests/'+id))).exists());
+const invalidWizard=writeBatch(alice);
+invalidWizard.set(doc(alice,'pf_requests/wizard_valid'),r);
+invalidWizard.set(doc(alice,'pf_requests/wizard_invalid'),{...r,part:''});
+await assertFails(invalidWizard.commit());
+await env.withSecurityRulesDisabled(async context=>assert.equal((await getDoc(doc(context.firestore(),'pf_requests/wizard_valid'))).exists(),false));
+await env.withSecurityRulesDisabled(async context=>{const db=context.firestore();const batch=writeBatch(db);for(const id of wizardIds)batch.delete(doc(db,'pf_requests/'+id));await batch.commit()});
+
 const kinds={
  car:{brand:'Toyota',model:'Prius',category:'განათება'},
  moto:{brand:'მოტო · Honda',model:'CBR600RR',category:'მოტო · განათება',vehicleType:'moto'},

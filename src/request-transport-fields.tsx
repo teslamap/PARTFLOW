@@ -25,25 +25,25 @@ export function RequestTransportFields({categories,vehicle,mobile=false,onCatego
   {isWheelRequest({category})&&<WheelRequestFields kind={kind} setKind={next=>{setKind(next);onTireOnlyChange?.(next==='საბურავი')}}/>}
  </div>
 }
-function WheelRequestFields({kind,setKind}:{kind:string,setKind:(v:string)=>void}){
+export function WheelRequestFields({kind,setKind,hideKind=false,optionalSizes=false}:{kind:string,setKind:(v:string)=>void,hideKind?:boolean,optionalSizes?:boolean}){
  const [format,setFormat]=useState('metric');
  const [holes,setHoles]=useState(''),[pcd,setPcd]=useState('');
  const tires=kind!=='დისკი',rims=kind!=='საბურავი';
  return <fieldset className="wheel-request-fields">
   <legend><CircleDot size={17}/> საბურავებისა და დისკების დეტალები</legend>
-  <label className="wheel-full">რას ეძებ? *<select name="wheelKind" value={kind} onChange={e=>{setKind(e.target.value);setHoles('');setPcd('')}}>{['საბურავი','დისკი','საბურავი და დისკი'].map(v=><option key={v}>{v}</option>)}</select></label>
+  {hideKind?<input type="hidden" name="wheelKind" value={kind}/>:<label className="wheel-full">რას ეძებ? *<select name="wheelKind" value={kind} onChange={e=>{setKind(e.target.value);setHoles('');setPcd('')}}>{['საბურავი','დისკი','საბურავი და დისკი'].map(v=><option key={v}>{v}</option>)}</select></label>}
   {tires&&<><h3 className="wheel-full">საბურავის ზომა</h3>
    <label className="wheel-full">ზომის ფორმატი<select name="wheelFormat" value={format} onChange={e=>setFormat(e.target.value)}><option value="metric">სიგანე / პროფილი / R</option><option value="other">სხვა ზომა</option></select></label>
    {format==='metric'?<div className="wheel-size-grid wheel-full">
-    <label>სიგანე (მმ) *<input name="tireWidth" type="number" inputMode="numeric" min="50" max="1000" step="1" placeholder="225" required/></label>
-    <label>პროფილი (%) *<input name="tireProfile" type="number" inputMode="numeric" min="10" max="100" step="1" placeholder="45" required/></label>
-    <label>დიამეტრი (R) *<input name="tireDiameter" type="number" inputMode="decimal" min="4" max="65" step="0.1" placeholder="18" required/></label>
-   </div>:<label className="wheel-full">ზომა *<input name="wheelOtherSize" maxLength={35} placeholder="მაგ. 31×10.5 R15" required/></label>}
+    <label>სიგანე (მმ){!optionalSizes&&" *"}<input name="tireWidth" type="number" inputMode="numeric" min="50" max="1000" step="1" placeholder="225" required={!optionalSizes}/></label>
+    <label>პროფილი (%){!optionalSizes&&" *"}<input name="tireProfile" type="number" inputMode="numeric" min="10" max="100" step="1" placeholder="45" required={!optionalSizes}/></label>
+    <label>დიამეტრი (R){!optionalSizes&&" *"}<input name="tireDiameter" type="number" inputMode="decimal" min="4" max="65" step="0.1" placeholder="18" required={!optionalSizes}/></label>
+   </div>:<label className="wheel-full">ზომა{!optionalSizes&&" *"}<input name="wheelOtherSize" maxLength={35} placeholder="მაგ. 31×10.5 R15" required={!optionalSizes}/></label>}
    <label className="wheel-full">სეზონი<select name="wheelSeason">{['ნებისმიერი სეზონი','ზაფხულის','ზამთრის','ყველა სეზონის'].map(v=><option key={v}>{v}</option>)}</select></label>
   </>}
   {!tires&&<input type="hidden" name="wheelFormat" value="metric"/>}
   {rims&&<><h3 className="wheel-full">დისკის ზომა</h3>
-   <label>დიამეტრი (დუიმი) *<input name="rimDiameter" type="number" inputMode="decimal" min="4" max="65" step="0.1" placeholder="18" required/></label>
+   <label>დიამეტრი (დუიმი){!optionalSizes&&" *"}<input name="rimDiameter" type="number" inputMode="decimal" min="4" max="65" step="0.1" placeholder="18" required={!optionalSizes}/></label>
    <label>სიგანე (J)<input name="rimWidth" type="number" inputMode="decimal" min="2" max="40" step="0.1" placeholder="8"/></label>
    <label>ჭანჭიკების რაოდენობა<select name="rimHoles" value={holes} required={pcd!==''} onChange={e=>setHoles(e.target.value)}><option value="">არ ვიცი</option>{Array.from({length:10},(_,i)=>i+3).map(n=><option key={n}>{n}</option>)}</select></label>
    <label>გადახვრეტა (PCD, მმ)<input name="rimPcd" type="number" inputMode="decimal" min="50" max="450" step="0.1" placeholder="114.3" required={holes!==''} value={pcd} onChange={e=>setPcd(e.target.value)}/></label>

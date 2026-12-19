@@ -16,6 +16,11 @@ export async function storeRequestPhotos(uid:string,id:string,photos:string[]){
   return photos.map((_,i)=>'pf-storage:'+i);
  }catch(e){await Promise.allSettled(written.map(path=>deleteObject(ref(storage,path))));throw e}
 }
+// Only unpublished request paths may be removed by Storage rules.
+export async function removeUnpublishedRequestPhotos(uid:string,id:string,count:number){
+ if(!safe.test(uid)||!safe.test(id)||auth.currentUser?.uid!==uid)return;
+ await Promise.allSettled(Array.from({length:count},(_,i)=>deleteObject(ref(storage,'requestPhotos/'+uid+'/'+id+'/'+i+'.jpg'))));
+}
 export function RequestPhoto({photo,request,alt,link=false}:any){
  const [url,setUrl]=useState('');const [failed,setFailed]=useState(false);
  const stored=typeof photo==='string'?marker.exec(photo):null;

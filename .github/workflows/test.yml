@@ -22,6 +22,7 @@ jobs:
       - run: npm install --global npm@11.6.2 --no-audit --no-fund
       - run: npm ci
       - run: npm run check
+      - run: node tests/parts-picker.mjs
       - run: npm run test:towing
       - run: npm run test:maps
       - run: node tests/foundation.mjs
